@@ -22,7 +22,7 @@ import XCTest
 final class InboundDestinationGateTests: XCTestCase {
 
   private func makeRouter() throws -> (router: LXMRouter, src: Destination, dst: Destination) {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let dstId = Identity()
     let router = LXMRouter(transport: transport)
     try router.register(identity: dstId, transport: transport)

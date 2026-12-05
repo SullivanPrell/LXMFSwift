@@ -34,7 +34,7 @@ final class LXMPropagationNodeTests: XCTestCase {
     super.tearDown()
   }
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   private func fakeHash(_ byte: UInt8 = 0xAA) -> Data {
     // Destination hashes are 16 bytes (128-bit truncated hash)
@@ -785,7 +785,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testIdentitySetAfterRegister() throws {
     let router = makeRouter()
     let identity = Identity()
-    let transport = Transport()
+    let transport = Transport.unenforced()
     try router.register(identity: identity, transport: transport)
     XCTAssertNotNil(router.identity)
     XCTAssertEqual(router.identity?.hash, identity.hash)
@@ -796,7 +796,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testGetPropagationNodeAppDataIsValidMsgpack() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     let appData = router.getPropagationNodeAppData()
     guard case .array(let fields) = try? MsgPack.decode(appData),
@@ -822,7 +822,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testGetPropagationNodeAppDataNotActiveWhenDisabled() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     let appData = router.getPropagationNodeAppData()
     guard case .array(let fields) = try? MsgPack.decode(appData) else {
       XCTFail()
@@ -840,7 +840,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testAnnouncePropagationNodeDoesNotThrow() throws {
     let router = makeRouter()
     let id = Identity()
-    let transport = Transport()
+    let transport = Transport.unenforced()
     try router.register(identity: id, transport: transport)
     try router.enablePropagation(storagePath: tempDir)
     // Reticulum.shared is nil in unit tests so receipt is nil, but must not throw.
@@ -857,7 +857,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testEnablePropagationCreatesPropagationDestination() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     XCTAssertNotNil(router.propagationDestination)
   }
@@ -865,7 +865,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testPropagationDestinationHashMatchesIdentity() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     let expected = try Destination(
       identity: id, direction: .in, kind: .single,
@@ -878,10 +878,10 @@ final class LXMPropagationNodeTests: XCTestCase {
     let router = makeRouter()
     let id1 = Identity()
     let id2 = Identity()
-    try router.register(identity: id1, transport: Transport())
+    try router.register(identity: id1, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     let hashBefore = try XCTUnwrap(router.propagationDestination?.hash)
-    try router.register(identity: id2, transport: Transport())
+    try router.register(identity: id2, transport: Transport.unenforced())
     XCTAssertEqual(
       router.propagationDestination?.hash, hashBefore,
       "Propagation destination must not change after the first register call")
@@ -892,7 +892,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testEnablePropagationRegistersMessageGetHandler() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
 
     let pathHash = Hashes.truncatedHash(Data(LXMPeer.messageGetPath.utf8))
@@ -904,7 +904,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testEnablePropagationRegistersOfferRequestHandler() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
 
     let pathHash = Hashes.truncatedHash(Data(LXMPeer.offerRequestPath.utf8))
@@ -916,7 +916,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testDisablePropagationDeregistersMessageGetHandler() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     router.disablePropagation()
 
@@ -929,7 +929,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   func testDisablePropagationDeregistersOfferHandler() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     router.disablePropagation()
 
@@ -943,8 +943,8 @@ final class LXMPropagationNodeTests: XCTestCase {
   /// of transient IDs when a client connects and sends the initial list request.
   func testPropagationNodeServesMessageListNatively() throws {
     // Set up a loopback transport pair.
-    let serverTransport = Transport()
-    let clientTransport = Transport()
+    let serverTransport = Transport.unenforced()
+    let clientTransport = Transport.unenforced()
 
     let serverId = Identity()
     let clientId = Identity()
@@ -1033,8 +1033,8 @@ final class LXMPropagationNodeTests: XCTestCase {
   /// End-to-end test: a client uploads a resource to the Swift propagation node
   /// and the PN ingests the message into its store.
   func testPropagationNodeAcceptsInboundResourceUpload() throws {
-    let serverTransport = Transport()
-    let clientTransport = Transport()
+    let serverTransport = Transport.unenforced()
+    let clientTransport = Transport.unenforced()
     let serverId = Identity()
     let clientId = Identity()
 

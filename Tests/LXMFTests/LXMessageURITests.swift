@@ -133,7 +133,7 @@ final class LXMessageURITests: XCTestCase {
   /// paper message now requires the router to host the addressed destination and hold its
   /// private key, and the assertion is on the recovered content.
   func testIngestValidURIDelivers() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let delivery = try router.register(identity: Identity(), transport: transport)
 
@@ -169,7 +169,7 @@ final class LXMessageURITests: XCTestCase {
 
     // A router hosting no matching delivery destination cannot read it, and must say so
     // rather than reporting an ingest it did not perform.
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     var delivered: LXMessage? = nil
     router.onMessageReceived = { delivered = $0 }
     XCTAssertThrowsError(try router.ingestLXMURI(uri))
@@ -177,14 +177,14 @@ final class LXMessageURITests: XCTestCase {
   }
 
   func testIngestMalformedURIThrows() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     XCTAssertThrowsError(
       try router.ingestLXMURI("not-a-uri"),
       "ingestLXMURI must throw for malformed URI")
   }
 
   func testIngestWrongSchemeThrows() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     XCTAssertThrowsError(
       try router.ingestLXMURI("http://example.com"),
       "ingestLXMURI must throw for wrong URI scheme")

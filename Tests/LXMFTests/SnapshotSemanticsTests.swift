@@ -43,7 +43,7 @@ final class SnapshotSemanticsTests: XCTestCase {
   }
 
   private func makeStore() throws -> (LXMRouter, [Data]) {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     router.setMessageStorageLimit(megabytes: 100)
 
@@ -138,7 +138,7 @@ final class SnapshotSemanticsTests: XCTestCase {
 
   /// As above: true of any `Dictionary` property, and not evidence for the lock.
   func testMutatingAPeerTableSnapshotDoesNotReachTheRouter() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     for p in 0..<5 {
       router.addPeer(
@@ -166,7 +166,7 @@ final class SnapshotSemanticsTests: XCTestCase {
   /// is why `LXMPeer`'s own properties had to be converted in the same change. A snapshot of a
   /// table of classes is not a deep copy and does not pretend to be one.
   func testAPeerTableSnapshotSharesItsPeerObjects() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     let hash = Data([0x01] + Data(repeating: 0xEE, count: LXMessage.destinationLength - 1))
     router.addPeer(destinationHash: hash)

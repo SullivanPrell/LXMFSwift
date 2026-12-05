@@ -23,12 +23,12 @@ import XCTest
 ///   router.get_outbound_progress(lxm_hash)
 final class LXMRouterStampTests: XCTestCase {
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   /// A router with one registered delivery destination. `set_inbound_stamp_cost` returns False
   /// for a hash that isn't one (`LXMRouter.py:444-462`).
   private func makeRegisteredRouter() throws -> (LXMRouter, Data) {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let destination = try router.register(identity: Identity(), transport: transport)
     return (router, destination.hash)
@@ -153,7 +153,7 @@ final class LXMRouterStampTests: XCTestCase {
   func testDeliveryAnnounceExtractsStampCostFromAppData() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
 
     let dstId = Identity()
     let dstHash = try Destination(
@@ -200,7 +200,7 @@ final class LXMRouterStampTests: XCTestCase {
   func testSendAutoConfiguresStampCostFromStoredCosts() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
 
     let dstId = Identity()
     let dstHash = try Destination(
@@ -233,7 +233,7 @@ final class LXMRouterStampTests: XCTestCase {
   func testSendDoesNotOverrideExplicitStampCost() throws {
     let router = makeRouter()
     let id = Identity()
-    try router.register(identity: id, transport: Transport())
+    try router.register(identity: id, transport: Transport.unenforced())
 
     let dstId = Identity()
     let dstHash = try Destination(

@@ -46,7 +46,7 @@ final class PeerSyncSelectionTests: XCTestCase {
   private var retained: [Transport] = []
 
   private func makeNode() throws -> LXMRouter {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     retained.append(transport)
     let router = LXMRouter(transport: transport)
     try router.register(identity: Identity(), transport: transport)

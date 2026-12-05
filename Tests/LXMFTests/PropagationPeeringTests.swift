@@ -158,7 +158,7 @@ final class PropagationPeeringTests: XCTestCase {
   // MARK: - Re-peering
 
   func testAnExistingPeerIsUpdatedNotDuplicated() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     let hash = Data(repeating: 0xB1, count: LXMessage.destinationLength)
 
     router.peer(
@@ -200,7 +200,7 @@ final class PropagationPeeringTests: XCTestCase {
   }
 
   func testAStalePeeringDoesNotOverwriteANewerOne() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     let hash = Data(repeating: 0xB2, count: LXMessage.destinationLength)
 
     router.peer(
@@ -317,7 +317,7 @@ final class PropagationPeeringTests: XCTestCase {
           .int(256),  // 3: per-transfer limit
           .int(10240),  // 4: per-sync limit
           .array([.int(0), .int(0), .int(Int64(peeringCost))]),  // 5: stamp costs
-          .map([]),  // 6: metadata
+          .map([(.uint(UInt64(pnMetaImplName)), .string("lxmd")), (.uint(UInt64(pnMetaVersion)), .string("1.3.2"))]),  // 6: metadata
         ]))
     }
   }
@@ -325,8 +325,8 @@ final class PropagationPeeringTests: XCTestCase {
   private var retained: [AnyObject] = []
 
   private func makeNodeAndRemote() throws -> Network {
-    let nodeTransport = Transport()
-    let remoteTransport = Transport()
+    let nodeTransport = Transport.unenforced()
+    let remoteTransport = Transport.unenforced()
     retained.append(contentsOf: [nodeTransport, remoteTransport])
 
     let nodeIdentity = Identity()

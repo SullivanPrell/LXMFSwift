@@ -57,9 +57,9 @@ final class PeeringCostDefaultsTests: XCTestCase {
   // MARK: - The constants
 
   func testTheReferenceCostConstantsArePresent() {
-    XCTAssertEqual(LXMRouter.defaultPeeringCost, 18, "Python PEERING_COST (LXMRouter.py:50)")
+    XCTAssertEqual(LXMRouter.defaultPeeringCost, 23.2, "Python PEERING_COST (LXMRouter.py:63)")
     XCTAssertEqual(
-      LXMRouter.defaultPropagationStampCost, 16,
+      LXMRouter.defaultPropagationStampCost, 22.5,
       "Python PROPAGATION_COST (LXMRouter.py:54)")
     XCTAssertEqual(
       LXMRouter.defaultPropagationStampCostFlexibility, 3,
@@ -72,7 +72,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
   // MARK: - The defect
 
   func testANewRouterDoesNotAdvertiseAZeroPeeringCost() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     retained.append(router)
 
     XCTAssertNotEqual(
@@ -88,7 +88,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
   }
 
   func testANewRouterDemandsTheReferenceStampCost() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     retained.append(router)
 
     XCTAssertEqual(
@@ -106,7 +106,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
 
   func testAStampCostBelowTheMinimumIsRaisedToIt() {
     // Through the initialiser, which is where the reference clamps (`LXMRouter.py:136`).
-    let router = LXMRouter(transport: Transport(), propagationStampCost: 4)
+    let router = LXMRouter(transport: Transport.unenforced(), propagationStampCost: 4)
     retained.append(router)
 
     XCTAssertEqual(
@@ -120,7 +120,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
   }
 
   func testAStampCostAtOrAboveTheMinimumIsKept() {
-    let router = LXMRouter(transport: Transport(), propagationStampCost: 20)
+    let router = LXMRouter(transport: Transport.unenforced(), propagationStampCost: 20)
     retained.append(router)
 
     XCTAssertEqual(
@@ -129,7 +129,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
 
     // Python clamps the constructor argument and leaves the attribute alone, so a caller that
     // assigns directly is not clamped. Asserted so the two paths cannot silently converge.
-    let direct = LXMRouter(transport: Transport())
+    let direct = LXMRouter(transport: Transport.unenforced())
     retained.append(direct)
     direct.propagationStampCost = 4
     XCTAssertEqual(
@@ -140,7 +140,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
   // MARK: - The wire
 
   func testTheAdvertisedCostsAreWhatAPeerReads() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     retained.append(transport)
     retained.append(router)

@@ -186,7 +186,7 @@ final class PeerDistributionOriginTests: XCTestCase {
   private var retained: [AnyObject] = []
 
   private func makeNode() throws -> LXMRouter {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     retained.append(transport)
     let router = LXMRouter(transport: transport)
     router.propagationStampCost = 0
@@ -243,7 +243,7 @@ final class PeerDistributionOriginTests: XCTestCase {
     // A node drops a message whose stamp value is 0 (LXMF 1.3.0 `LXMRouter.py:2869`).
     let found = try XCTUnwrap(
       LXStamper.generateStamp(
-        material: tid, targetCost: 1, expandRounds: LXStamper.pnStampExpandRounds))
+        material: tid, targetCost: 1, expandRounds: LXStamper.pnExpandRounds))
     _ = router.ingestPropagatedLXM(
       lxmfData: lxmfData, stampValue: found.value, stamp: found.stamp, fromPeer: origin)
     return tid

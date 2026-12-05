@@ -28,7 +28,7 @@ final class PeeringKeyGenerationTests: XCTestCase {
   func testTheWorkblockMatchesPythonByteForByte() {
     let wb = LXStamper.stampWorkblock(
       material: PythonPeeringVectors.peeringID,
-      expandRounds: LXStamper.peeringExpandRounds)
+      expandRounds: LXStamper.peeringExpandRoundsLegacy)
 
     XCTAssertEqual(
       wb.count, PythonPeeringVectors.workblockLength,
@@ -56,7 +56,7 @@ final class PeeringKeyGenerationTests: XCTestCase {
   func testTheValueOfAPythonKeyIsTheValuePythonReported() {
     let wb = LXStamper.stampWorkblock(
       material: PythonPeeringVectors.peeringID,
-      expandRounds: LXStamper.peeringExpandRounds)
+      expandRounds: LXStamper.peeringExpandRoundsLegacy)
 
     XCTAssertEqual(
       LXStamper.stampValue(workblock: wb, stamp: PythonPeeringVectors.key),

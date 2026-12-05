@@ -114,17 +114,17 @@ public final class LXMRouter {
   public static let defaultMaxPeers = 20
   /// Default ceiling on a remote's peering cost.
   ///
-  /// Python: `LXMRouter.MAX_PEERING_COST = 26.0` (LXMF 1.3.0 `:64`).
-  public static let defaultMaxPeeringCost: Double = 26
+  /// Python: `LXMRouter.MAX_PEERING_COST = 31.5` (LXMF 1.3.2 `:64`).
+  public static let defaultMaxPeeringCost: Double = 31.5
 
   /// Default proof-of-work cost this node charges to peer with it.
   ///
-  /// Python: `LXMRouter.PEERING_COST = 18.0` (LXMF 1.3.0 `:63`).
-  public static let defaultPeeringCost: Double = 18
+  /// Python: `LXMRouter.PEERING_COST = 23.2` (LXMF 1.3.2 `:63`).
+  public static let defaultPeeringCost: Double = 23.2
   /// Default stamp cost this node demands of messages offered to it.
   ///
-  /// Python: `LXMRouter.PROPAGATION_COST = 16.0` (LXMF 1.3.0 `:67`).
-  public static let defaultPropagationStampCost: Double = 16
+  /// Python: `LXMRouter.PROPAGATION_COST = 22.5` (LXMF 1.3.2 `:67`).
+  public static let defaultPropagationStampCost: Double = 22.5
   /// Default tolerance on that demand.
   ///
   /// Python: `LXMRouter.PROPAGATION_COST_FLEX = 3.0` (LXMF 1.3.0 `:66`).
@@ -488,8 +488,8 @@ public final class LXMRouter {
 
   /// Seconds a direct delivery link may sit idle before it is torn down.
   ///
-  /// Python: `LXMRouter.LINK_MAX_INACTIVITY = 600` (`LXMRouter.py:36`).
-  public static let linkMaxInactivity: TimeInterval = 600
+  /// Python: `LXMRouter.LINK_MAX_INACTIVITY = 20*60` (LXMF 1.3.2 `LXMRouter.py:45`).
+  public static let linkMaxInactivity: TimeInterval = 20 * 60
   /// Seconds a propagation link may sit idle before it is torn down.
   ///
   /// Python: `LXMRouter.P_LINK_MAX_INACTIVITY = 180` (`:37`).
@@ -4555,7 +4555,11 @@ public final class LXMRouter {
     let peerList = Array(unsafePeers.values)
     lock.unlock()
 
-    for (destinationHash, link) in direct where link.noDataFor() > LXMRouter.linkMaxInactivity {
+    // A link still being established is never culled as inactive (`LXMRouter.py:1066`).
+    for (destinationHash, link) in direct
+    where ![.pending, .handshake].contains(link.status)
+      && link.noDataFor() > LXMRouter.linkMaxInactivity
+    {
       try? link.teardown()
       lock.lock()
       directLinks.removeValue(forKey: destinationHash)

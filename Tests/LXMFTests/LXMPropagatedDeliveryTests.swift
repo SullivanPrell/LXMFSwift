@@ -92,7 +92,7 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
   // MARK: - LXMRouter propagated delivery state
 
   func testRouterOutboundPropagationNodeNilByDefault() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     XCTAssertNil(router.outboundPropagationNode)
   }
 
@@ -103,7 +103,7 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
   /// Verify the throw, the message state, and no callback.
   func testRouterFailsImmediatelyIfNoPropagationNode() throws {
     let (src, dst, _, _) = try makeDeliveryPair()
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     // No outbound propagation node set.
     let msg = LXMessage(destination: dst, source: src, content: "test", desiredMethod: .propagated)
     try msg.pack()
@@ -196,8 +196,8 @@ extension LXMPropagatedDeliveryTests {
   }
 
   private func establishLoopbackLinks() throws -> (Transport, Transport, Link, Link) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "lxmf", aspects: ["propagation"])

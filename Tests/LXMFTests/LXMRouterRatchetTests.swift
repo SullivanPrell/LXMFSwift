@@ -21,7 +21,7 @@ import XCTest
 final class LXMRouterRatchetTests: XCTestCase {
 
   private func makeRouter() -> LXMRouter {
-    LXMRouter(transport: Transport())
+    LXMRouter(transport: Transport.unenforced())
   }
 
   // MARK: - enforceRatchets property
@@ -53,7 +53,7 @@ final class LXMRouterRatchetTests: XCTestCase {
     let router = makeRouter()
     router.storagePath = tmp.path
     let identity = Identity()
-    let delivery = try router.register(identity: identity, transport: Transport())
+    let delivery = try router.register(identity: identity, transport: Transport.unenforced())
     XCTAssertTrue(
       delivery.ratchetsEnabled,
       "register() must call enableRatchets() on the delivery destination when storagePath is set")
@@ -62,7 +62,7 @@ final class LXMRouterRatchetTests: XCTestCase {
   func testRegisterWithoutStoragePathDoesNotEnableRatchets() throws {
     let router = makeRouter()
     let identity = Identity()
-    let delivery = try router.register(identity: identity, transport: Transport())
+    let delivery = try router.register(identity: identity, transport: Transport.unenforced())
     XCTAssertFalse(
       delivery.ratchetsEnabled,
       "register() must not enable ratchets when storagePath is nil")
@@ -75,7 +75,7 @@ final class LXMRouterRatchetTests: XCTestCase {
     router.storagePath = tmp.path
     router.enforceRatchets = true
     let identity = Identity()
-    let delivery = try router.register(identity: identity, transport: Transport())
+    let delivery = try router.register(identity: identity, transport: Transport.unenforced())
     XCTAssertTrue(
       delivery.ratchetsEnforced,
       "register() must call enforceRatchets() when enforceRatchets=true and storagePath is set")
@@ -87,7 +87,7 @@ final class LXMRouterRatchetTests: XCTestCase {
     let router = makeRouter()
     router.enforceRatchets = true
     let identity = Identity()
-    let delivery = try router.register(identity: identity, transport: Transport())
+    let delivery = try router.register(identity: identity, transport: Transport.unenforced())
     XCTAssertFalse(
       delivery.ratchetsEnforced,
       "enforceRatchets without storagePath must not set ratchetsEnforced (ratchets never enabled)")
@@ -100,7 +100,7 @@ final class LXMRouterRatchetTests: XCTestCase {
     router.storagePath = tmp.path
     router.enforceRatchets = false
     let identity = Identity()
-    let delivery = try router.register(identity: identity, transport: Transport())
+    let delivery = try router.register(identity: identity, transport: Transport.unenforced())
     XCTAssertTrue(delivery.ratchetsEnabled, "ratchets must be enabled (storagePath set)")
     XCTAssertFalse(
       delivery.ratchetsEnforced, "ratchets must not be enforced when enforceRatchets=false")

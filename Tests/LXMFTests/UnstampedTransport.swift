@@ -18,9 +18,20 @@ extension Transport {
   /// stamps use this transport so their announces and path requests go out before the next line
   /// runs.
   static func unstamped() -> Transport {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.stamps.stampDestinations = false
     transport.stamps.stampPRs = false
+    return transport
+  }
+
+  /// A transport on RNS 1.6.1's stamp defaults. RNS 1.6.2 enforces announce, path-request and
+  /// link-request stamps and stamps every link request (`Transport.py:192-197`); LXMF tests
+  /// feed hand-built and unstamped announces, and are about delivery rather than enforcement.
+  static func unenforced() -> Transport {
+    let transport = Transport()
+    transport.stamps.enforced = false
+    transport.stamps.lrEnforced = false
+    transport.stamps.alwaysStampLRs = false
     return transport
   }
 }

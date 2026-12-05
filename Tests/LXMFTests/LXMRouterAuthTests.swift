@@ -23,7 +23,7 @@ import XCTest
 final class LXMRouterAuthTests: XCTestCase {
 
   private func makeRouter() -> LXMRouter {
-    LXMRouter(transport: Transport())
+    LXMRouter(transport: Transport.unenforced())
   }
 
   // MARK: - Authentication defaults

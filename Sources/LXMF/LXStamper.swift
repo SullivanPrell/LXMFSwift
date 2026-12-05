@@ -13,14 +13,23 @@ import ReticulumSwift
 
 /// LXMF proof-of-work stamps over ReticulumSwift's `Stamps`.
 ///
-/// Mirrors Python's `LXStamper.py` (LXMF 1.3.0, `:9-24`), which wraps `RNS.Stamps`. Costs and
+/// Mirrors Python's `LXStamper.py` (LXMF 1.3.2, `:9-27`), which wraps `RNS.Stamps`. Costs and
 /// values are fractional: a value is floored to the 1/256 grid, and a stamp is valid when its
 /// value reaches the cost.
 public enum LXStamper {
-  /// Python: `WORKBLOCK_EXPAND_ROUNDS = 3000`.
-  public static let defaultExpandRounds: Int = 3000
-  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PN = 1000`.
-  public static let pnExpandRounds: Int = 1000
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS`, 0 since LXMF 1.3.2: stamps are over the bare material.
+  public static let defaultExpandRounds: Int = 0
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PN`, 0 since LXMF 1.3.2.
+  public static let pnExpandRounds: Int = 0
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PEERING`, 0 since LXMF 1.3.2.
+  public static let peeringExpandRounds: Int = 0
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS_LEGACY`, the rounds a pre-1.3.2 message stamp was made
+  /// over, still accepted.
+  public static let defaultExpandRoundsLegacy: Int = 3000
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY`.
+  public static let pnExpandRoundsLegacy: Int = 1000
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY`.
+  public static let peeringExpandRoundsLegacy: Int = 25
   /// Python: `STAMP_SIZE`, 32 bytes.
   public static let stampSize: Int = 32
 
@@ -67,16 +76,6 @@ public enum LXStamper {
 
   // MARK: - Propagation node stamp validation
 
-  /// Expand rounds for propagation-node stamp validation (lower than message stamps).
-  ///
-  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PN = 1000` (same as `pnExpandRounds`).
-  public static let pnStampExpandRounds: Int = 1000
-
-  /// Expand rounds for peering-key validation.
-  ///
-  /// Python: `WORKBLOCK_EXPAND_ROUNDS_PEERING = 25`.
-  public static let peeringExpandRounds: Int = 25
-
   /// The material a peering key is computed over: **receiver ‖ sender**, 16 + 16 = 32 bytes.
   ///
   /// Both Python sites agree on that order even though they name the halves differently:
@@ -110,7 +109,7 @@ public enum LXStamper {
   {
     // A key over the bare peering ID is accepted first (`LXStamper.py:27-30`).
     if stampValid(stamp: peeringKey, targetCost: targetCost, workblock: peeringID) { return true }
-    let workblock = stampWorkblock(material: peeringID, expandRounds: peeringExpandRounds)
+    let workblock = stampWorkblock(material: peeringID, expandRounds: peeringExpandRoundsLegacy)
     return stampValid(stamp: peeringKey, targetCost: targetCost, workblock: workblock)
   }
 
@@ -135,7 +134,7 @@ public enum LXStamper {
     // A stamp over the bare transient ID is accepted first (`LXStamper.py:44-49`).
     let workblock =
       stampValid(stamp: stamp, targetCost: targetCost, workblock: transientID)
-      ? transientID : stampWorkblock(material: transientID, expandRounds: pnStampExpandRounds)
+      ? transientID : stampWorkblock(material: transientID, expandRounds: pnExpandRoundsLegacy)
 
     guard stampValid(stamp: stamp, targetCost: targetCost, workblock: workblock) else {
       return nil

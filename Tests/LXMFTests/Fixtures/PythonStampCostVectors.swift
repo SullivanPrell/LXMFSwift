@@ -10,10 +10,12 @@
 
 import Foundation
 
-/// Stamp and stamp-cost behavior captured from LXMF 1.3.0 on RNS 1.6.0, not computed by this package.
+/// Stamp and stamp-cost behavior captured from the reference, not computed by this package.
 ///
 /// `scripts/capture-stamp-cost-vectors.py` calls the reference's own `RNS.Stamps` and `LXStamper`
-/// functions, `LXMF.py` readers and router methods, with the network denied. Captured 2026-11-14.
+/// functions, `LXMF.py` readers and router methods, with the network denied. Captured from LXMF
+/// 1.3.0 on RNS 1.6.0 on 2026-11-14; `nodeCostReads` recaptured from LXMF 1.3.2 on RNS 1.6.2 on
+/// 2026-12-04, which left every other vector unchanged.
 enum PythonStampCostVectors {
 
   /// The material every stamp in `stamps` is over: `bytes(range(32))`.
@@ -157,24 +159,31 @@ enum PythonStampCostVectors {
     ("95c40141099100cb4021000000000000a56578747261", 8.5),
   ]
 
-  /// `pn_announce_data_is_valid` and `pn_stamp_cost_from_app_data` (`LXMF.py:229-272`).
+  /// `pn_announce_data_is_valid` and `pn_stamp_cost_from_app_data` (`LXMF.py:229-274`), captured
+  /// from LXMF 1.3.2, which rejects metadata without the implementation name or version.
   static let nodeCostReads: [(appData: String, valid: Bool, cost: Double?)] = [
-    ("97c2ce6553f100c3cd0100cd28009310031280", true, 16.0),
+    ("97c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e32", true, 16.0),
+    ("97c2ce6553f100c3cd0100cd28009310031280", false, nil),
+    ("97c2ce6553f100c3cd0100cd28009310031281ccfea46c786d64", false, nil),
+    ("97c2ce6553f100c3cd0100cd2800931003128100a5312e332e32", false, nil),
     (
-      "98c2ce6553f100c3cd0100cd2800931003128093cb4030800000000000cb4002000000000000cb4032c00000000000",
+      "98c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e3293cb4030800000000000cb4002000000000000cb4032c00000000000",
       true, 16.5
     ),
     (
-      "97c2ce6553f100c3cd0100cd280093cb4030800000000000cb4008000000000000cb403200000000000080",
+      "97c2ce6553f100c3cd0100cd280093cb4030800000000000cb4008000000000000cb403200000000000082ccfea46c786d6400a5312e332e32",
       true, 16.5
     ),
     (
-      "99c2ce6553f100c3cd0100cd2800931003128093cb4030800000000000cb4002000000000000cb4032c00000000000a56578747261",
+      "99c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e3293cb4030800000000000cb4002000000000000cb4032c00000000000a56578747261",
       true, 16.5
     ),
-    ("98c2ce6553f100c3cd0100cd28009310031280a178", false, nil),
-    ("98c2ce6553f100c3cd0100cd2800931003128093a1610102", false, nil),
-    ("98c2ce6553f100c3cd0100cd2800931003128093c00102", false, nil),
-    ("98c2ce6553f100c3cd0100cd2800931003128092cb4030800000000000cb4002000000000000", false, nil),
+    ("98c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e32a178", false, nil),
+    ("98c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e3293a1610102", false, nil),
+    ("98c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e3293c00102", false, nil),
+    (
+      "98c2ce6553f100c3cd0100cd28009310031282ccfea46c786d6400a5312e332e3292cb4030800000000000cb4002000000000000",
+      false, nil
+    ),
   ]
 }

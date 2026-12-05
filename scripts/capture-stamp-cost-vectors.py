@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print LXMF 1.3.0 stamp and stamp-cost behavior as JSON for
+"""Print LXMF 1.3.2 stamp and stamp-cost behavior as JSON for
 Tests/LXMFTests/Fixtures/PythonStampCostVectors.swift.
 
 Calls the reference's own functions and router methods. The config it writes has no interfaces
@@ -8,7 +8,7 @@ and no shared instance; run it with the network denied as well:
     sandbox-exec -p '(version 1)(allow default)(deny network*)' \
         python3 -I scripts/capture-stamp-cost-vectors.py <empty-config-dir>
 
-Needs rns and lxmf installed. The fixture was captured with RNS 1.6.0 and LXMF 1.3.0.
+Needs rns and lxmf installed. The fixture was captured with RNS 1.6.2 and LXMF 1.3.2.
 """
 import json
 import os
@@ -56,9 +56,10 @@ out = {"rns": version("rns"), "lxmf": version("lxmf")}
 # Stamps over each LXMF workblock (LXStamper.py:16-18).
 material = bytes(range(32))
 stamps = []
-for name, rounds in [("message", LXStamper.WORKBLOCK_EXPAND_ROUNDS),
-                     ("propagation", LXStamper.WORKBLOCK_EXPAND_ROUNDS_PN),
-                     ("peering", LXStamper.WORKBLOCK_EXPAND_ROUNDS_PEERING)]:
+# The legacy rounds: LXMF 1.3.2 generates over the bare material but still accepts these.
+for name, rounds in [("message", LXStamper.WORKBLOCK_EXPAND_ROUNDS_LEGACY),
+                     ("propagation", LXStamper.WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY),
+                     ("peering", LXStamper.WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY)]:
     workblock, stamp, value = first_stamp(material, rounds, 6)
     stamps.append({"workblock": name, "rounds": rounds, "stamp": stamp.hex(), "value": value,
                    "validity": validity(stamp, workblock, value)})
@@ -68,7 +69,7 @@ out["stamps"] = stamps
 # validate_pn_stamp (LXStamper.py:31-43).
 lxm_data = bytes(range(16)) + bytes(range(100, 200))
 transient_id = RNS.Identity.full_hash(lxm_data)
-workblock, stamp, value = first_stamp(transient_id, LXStamper.WORKBLOCK_EXPAND_ROUNDS_PN, 5)
+workblock, stamp, value = first_stamp(transient_id, LXStamper.WORKBLOCK_EXPAND_ROUNDS_PN_LEGACY, 5)
 step = 1 / COST_FP
 pn = []
 for cost in [value - step, value, value + step]:
@@ -78,7 +79,7 @@ out["pn_stamp"] = {"lxm_data": lxm_data.hex(), "stamp": stamp.hex(), "results": 
 
 # validate_peering_key (LXStamper.py:26-29).
 peering_id = bytes(range(32, 64))
-workblock, key, value = first_stamp(peering_id, LXStamper.WORKBLOCK_EXPAND_ROUNDS_PEERING, 6)
+workblock, key, value = first_stamp(peering_id, LXStamper.WORKBLOCK_EXPAND_ROUNDS_PEERING_LEGACY, 6)
 out["peering_key"] = {"peering_id": peering_id.hex(), "key": key.hex(),
                       "results": [{"cost": c, "valid": LXStamper.validate_peering_key(peering_id, key, c)}
                                   for c in [value - step, value, value + step]]}
@@ -119,9 +120,14 @@ delivery_cases = [
 out["delivery_cost_reads"] = [{"app_data": msgpack.packb(c).hex(),
                                "cost": stamp_cost_from_app_data(msgpack.packb(c))} for c in delivery_cases]
 
-base = [False, 1700000000, True, 256, 10240, [16, 3, 18], {}]
+# LXMF 1.3.2 requires the implementation name and version in the metadata (LXMF.py:260-261).
+meta = {0xFE: "lxmd", 0x00: "1.3.2"}
+base = [False, 1700000000, True, 256, 10240, [16, 3, 18], meta]
 node_cases = [
     base,
+    base[:6] + [{}],
+    base[:6] + [{0xFE: "lxmd"}],
+    base[:6] + [{0x00: "1.3.2"}],
     base + [[16.5, 2.25, 18.75]],
     base[:5] + [[16.5, 3.0, 18.0]] + base[6:],
     base + [[16.5, 2.25, 18.75], "extra"],

@@ -171,9 +171,10 @@ public final class LXMessage {
   /// nil means no stamp is required/generated.
   public var stampCost: Double?
 
-  /// HKDF expand rounds for stamp workblock.
+  /// HKDF expand rounds for the workblock this message's stamp is generated over.
   ///
-  /// Defaults to `LXStamper.defaultExpandRounds`.
+  /// Defaults to `LXStamper.defaultExpandRounds`. Validation doesn't read it: it tries the bare
+  /// message ID, then `LXStamper.defaultExpandRoundsLegacy`, as Python does.
   public var stampExpandRounds: Int = LXStamper.defaultExpandRounds
 
   /// True if the stamp has been validated against `stampCost`.
@@ -944,8 +945,9 @@ public final class LXMessage {
       return true
     }
 
-    // Fall through to PoW workblock validation.
-    let workblock = LXStamper.stampWorkblock(material: msgHash, expandRounds: stampExpandRounds)
+    // Then over the pre-1.3.2 expanded workblock (`LXMessage.py:303`).
+    let workblock = LXStamper.stampWorkblock(
+      material: msgHash, expandRounds: LXStamper.defaultExpandRoundsLegacy)
     let valid = LXStamper.stampValid(stamp: s, targetCost: targetCost, workblock: workblock)
     stampValid = valid
     if valid {
@@ -1225,8 +1227,7 @@ extension LXMessage {
     // transient_id = fullHash(lxmfDataWithoutStamp)—matches Python's LXMessage.transient_id.
     let transientID = Hashes.fullHash(lxmfDataNoStamp)
 
-    // Generate PN stamp using the standard HKDF-based workblock (pnExpandRounds = 1000).
-    // This matches Python's LXStamper.generate_stamp(transient_id, cost, expand_rounds=1000).
+    // Python: `LXStamper.generate_stamp(transient_id, cost, expand_rounds=WORKBLOCK_EXPAND_ROUNDS_PN)`.
     guard
       let stamp = LXStamper.generateStamp(
         material: transientID, targetCost: cost, expandRounds: LXStamper.pnExpandRounds,

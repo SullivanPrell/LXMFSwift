@@ -38,7 +38,7 @@ final class LXMTicketIntegrationTests: XCTestCase {
   }
 
   private func makeRouter() -> (LXMRouter, Transport) {
-    let t = Transport()
+    let t = Transport.unenforced()
     return (LXMRouter(transport: t), t)
   }
 

@@ -59,7 +59,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
   private final class DummyLinkID {}
 
   func testConcurrentPNCollectionsDoNotCrashOrRace() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     router.setMessageStorageLimit(megabytes: 100)
 
@@ -174,7 +174,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
   /// After the fix these reads go through lock-taking accessors and still compile unchanged—that
   /// source compatibility is the point of the read-only accessor shape.
   func testDirectPropertyReadsRaceTheRoutersOwnWrites() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     router.setMessageStorageLimit(megabytes: 100)
 
@@ -262,7 +262,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
   /// so unlike the message-store read it does not segfault; it silently returns a value that was
   /// never coherently published.
   func testDirectPeerPropertyReadsRaceTheSyncMachine() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
 
     let peerHashes = (0..<6).map { p in

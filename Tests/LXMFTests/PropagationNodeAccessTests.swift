@@ -35,7 +35,7 @@ final class PropagationNodeAccessTests: XCTestCase {
   }
 
   private func makeNode() throws -> LXMRouter {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
     return router
   }

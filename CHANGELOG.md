@@ -5,6 +5,33 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### LXMF 1.3.2 parity
+
+LXMFSwift now tracks LXMF 1.3.2. `lxmfProtocolVersion` reads `1.3.2`; it had read `1.3.0` since
+1.13.0, though 1.14.0 moved parity to 1.3.1.
+
+- **Behavior change:** stamps, propagation stamps and peering keys are generated over the bare
+  material. `LXStamper.defaultExpandRounds`, `pnExpandRounds` and `peeringExpandRounds` are 0
+  (`LXStamper.py:16-18`, upstream cabeb74). Validation still tries the bare material first, then
+  the pre-1.3.2 workblock, now `defaultExpandRoundsLegacy` (3000), `pnExpandRoundsLegacy` (1000)
+  and `peeringExpandRoundsLegacy` (25). `LXMessage.validateStamp` no longer reads the message's
+  own `stampExpandRounds` for that fallback, as Python's `validate_stamp` doesn't
+  (`LXMessage.py:303`).
+- **Source-breaking:** `LXStamper.pnStampExpandRounds` is removed. It duplicated
+  `pnExpandRounds`; use `pnExpandRoundsLegacy` for the validation rounds.
+- A propagation node announce without `pnMetaImplName` and `pnMetaVersion` in its metadata is
+  invalid (`LXMF.py:260-261`, upstream 3dd621c). This package's own announces carry both.
+- Default costs follow LXMF 1.3.2 (`LXMRouter.py:63-67`): `defaultPeeringCost` 23.2, up from 18;
+  `defaultMaxPeeringCost` 31.5, up from 26; `defaultPropagationStampCost` 22.5, up from 16. The
+  `lxmd` template documents the new values.
+- A direct link idles 20 minutes before it's torn down, up from 10, and a link still being
+  established is never torn down as inactive (`LXMRouter.py:45`, `:1066`, upstream ff483c7).
+
+### Not ported from LXMF 1.3.2
+
+- `LXMPeer.remote_impl` and `remote_vers`, and their `lxmd` status lines (upstream 15ca16f).
+  This port has no `lxmd` status command to show them.
+
 ## [1.16.0]—stamp-cost getters, and a propagated message is sent, not delivered
 
 LXMFSwift requires ReticulumSwift 1.30.0, which binds a link to the interface it was built on.
