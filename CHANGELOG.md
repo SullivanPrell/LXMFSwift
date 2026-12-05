@@ -5,6 +5,9 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+LXMFSwift requires ReticulumSwift 1.33.0, which enforces stamps and stamps every link request,
+as RNS 1.6.2 does.
+
 ### LXMF 1.3.2 parity
 
 LXMFSwift now tracks LXMF 1.3.2. `lxmfProtocolVersion` reads `1.3.2`; it had read `1.3.0` since
