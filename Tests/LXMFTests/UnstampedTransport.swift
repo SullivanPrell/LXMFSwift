@@ -24,7 +24,9 @@ extension Transport {
     return transport
   }
 
-  /// A transport on RNS 1.6.1's stamp defaults. RNS 1.6.2 enforces announce, path-request and
+  /// A transport on RNS 1.6.1's stamp defaults.
+  ///
+  /// RNS 1.6.2 enforces announce, path-request and
   /// link-request stamps and stamps every link request (`Transport.py:192-197`); LXMF tests
   /// feed hand-built and unstamped announces, and are about delivery rather than enforcement.
   static func unenforced() -> Transport {

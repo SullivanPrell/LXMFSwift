@@ -102,7 +102,10 @@ final class LXMFConstantsTests: XCTestCase {
         .uint(50_000),
         .array([.uint(7), .uint(2), .uint(3)]),
         // LXMF 1.3.2 requires the implementation name and version (`LXMF.py:260-261`).
-        .map([(.uint(UInt64(pnMetaImplName)), .string("lxmd")), (.uint(UInt64(pnMetaVersion)), .string("1.3.2"))]),
+        .map([
+          (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+          (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+        ]),
       ]))
     let cost = pnStampCostFromAppData(appData)
     XCTAssertEqual(cost, 7)

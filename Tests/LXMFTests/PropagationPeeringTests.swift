@@ -317,7 +317,10 @@ final class PropagationPeeringTests: XCTestCase {
           .int(256),  // 3: per-transfer limit
           .int(10240),  // 4: per-sync limit
           .array([.int(0), .int(0), .int(Int64(peeringCost))]),  // 5: stamp costs
-          .map([(.uint(UInt64(pnMetaImplName)), .string("lxmd")), (.uint(UInt64(pnMetaVersion)), .string("1.3.2"))]),  // 6: metadata
+          .map([
+            (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+            (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+          ]),  // 6: metadata
         ]))
     }
   }

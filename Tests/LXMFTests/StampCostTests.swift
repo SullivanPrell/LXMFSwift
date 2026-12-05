@@ -223,7 +223,11 @@ struct StampCostTests {
     func announced(_ costs: [MsgPack.Value], index7: [MsgPack.Value]?) {
       var items: [MsgPack.Value] = [
         .bool(false), .uint(1_700_000_000), .bool(true), .uint(256), .uint(10_240),
-        .array(costs), .map([(.uint(UInt64(pnMetaImplName)), .string("lxmd")), (.uint(UInt64(pnMetaVersion)), .string("1.3.2"))]),
+        .array(costs),
+        .map([
+          (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+          (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+        ]),
       ]
       if let index7 { items.append(.array(index7)) }
       let identity = Identity()

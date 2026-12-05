@@ -186,13 +186,14 @@ public func propagationNodeAnnounceDataIsValid(_ appData: Data?) -> Bool {
     announcedNumber(items[3]) != nil, announcedNumber(items[4]) != nil,
     costs(items[5]), case .map(let metadata) = items[6]
   else { return false }
-  let keys = Set(metadata.compactMap { key, _ -> UInt64? in
-    switch key {
-    case .uint(let k): return k
-    case .int(let k): return UInt64(exactly: k)
-    default: return nil
-    }
-  })
+  let keys = Set(
+    metadata.compactMap { key, _ -> UInt64? in
+      switch key {
+      case .uint(let k): return k
+      case .int(let k): return UInt64(exactly: k)
+      default: return nil
+      }
+    })
   guard keys.contains(UInt64(pnMetaImplName)), keys.contains(UInt64(pnMetaVersion)) else {
     return false
   }

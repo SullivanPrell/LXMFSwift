@@ -233,7 +233,11 @@ extension SingleNode {
     identity.appData = MsgPack.encode(
       .array([
         .bool(false), .uint(1_700_000_000), .bool(true), .uint(256), .uint(10_240),
-        .array([.int(Int64(cost)), .uint(3), .uint(18)]), .map([(.uint(UInt64(pnMetaImplName)), .string("lxmd")), (.uint(UInt64(pnMetaVersion)), .string("1.3.2"))]),
+        .array([.int(Int64(cost)), .uint(3), .uint(18)]),
+        .map([
+          (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+          (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+        ]),
       ]))
     transport.restore(identity: identity, forDestination: node)
   }
