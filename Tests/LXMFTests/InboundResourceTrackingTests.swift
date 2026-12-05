@@ -18,7 +18,7 @@ import XCTest
 final class InboundResourceTrackingTests: XCTestCase {
 
   private func makeRouter() -> LXMRouter {
-    LXMRouter(transport: Transport())
+    LXMRouter(transport: Transport.unenforced())
   }
 
   // MARK: - Registry lifecycle
@@ -256,8 +256,8 @@ final class InboundResourceTrackingTests: XCTestCase {
     configure: ((Transport, Identity) throws -> (LXMRouter, Destination))? = nil,
     requestHandler: ((Data?) -> Data?)? = nil
   ) throws -> (Transport, Transport, Link, Link) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     bT.ownerIdentity = bId
 

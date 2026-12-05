@@ -346,8 +346,8 @@ extension LXMRouterResourceTests {
   ///
   /// Returns (aTransport, bTransport, aLink, bLink).
   private func establishLoopbackLinks() throws -> (Transport, Transport, Link, Link) {
-    let aTransport = Transport()
-    let bTransport = Transport()
+    let aTransport = Transport.unenforced()
+    let bTransport = Transport.unenforced()
 
     let bIdentity = Identity()
     let bDest = try Destination(

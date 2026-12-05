@@ -50,7 +50,7 @@ final class PropagationLocalDeliveryTests: XCTestCase {
   }
 
   func testAMessageForTheNodesOwnAddressIsDeliveredNotStored() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let identity = Identity()
     let router = LXMRouter(transport: transport)
     try router.register(identity: identity, transport: transport)

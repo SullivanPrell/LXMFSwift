@@ -26,7 +26,7 @@ struct MessageStoreCleaningTests {
   static func propagationRouter() throws -> (LXMRouter, String) {
     let dir = NSTemporaryDirectory() + "lxmf_store_\(UUID().uuidString)"
     try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: dir)
     return (router, dir)
   }

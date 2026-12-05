@@ -24,7 +24,7 @@ final class LXMRouterClientAPITests: XCTestCase {
   // MARK: - Helpers
 
   private func makeRouter() -> (LXMRouter, Transport) {
-    let t = Transport()
+    let t = Transport.unenforced()
     let r = LXMRouter(transport: t)
     return (r, t)
   }

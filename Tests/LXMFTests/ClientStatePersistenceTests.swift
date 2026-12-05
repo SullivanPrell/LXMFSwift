@@ -29,7 +29,7 @@ final class ClientStatePersistenceTests: XCTestCase {
     try? FileManager.default.removeItem(atPath: dir)
   }
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   // MARK: - outbound stamp costs
 

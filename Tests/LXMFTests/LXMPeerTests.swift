@@ -16,7 +16,7 @@ import XCTest
 /// Tests for LXMPeer—propagation peer state machine, serialization, message tracking.
 final class LXMPeerTests: XCTestCase {
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   private func fakeHash(_ byte: UInt8 = 0xAA) -> Data {
     // Destination hashes are 16 bytes (128 bits truncated hash)

@@ -62,7 +62,10 @@ final class LXMFConstantsTests: XCTestCase {
     // Actually Python format: [display_name_bytes, timebase, enabled, transfer_limit, sync_limit,
     //                          [stamp_cost, flexibility, peering_cost], metadata_dict]
     let pairs: [(MsgPack.Value, MsgPack.Value)] = [
-      (.uint(UInt64(pnMetaName)), .bytes(Data("TestNode".utf8)))
+      (.uint(UInt64(pnMetaName)), .bytes(Data("TestNode".utf8))),
+      // LXMF 1.3.2 requires the implementation name and version (`LXMF.py:260-261`).
+      (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+      (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
     ]
     let appData = MsgPack.encode(
       .array([
@@ -98,7 +101,11 @@ final class LXMFConstantsTests: XCTestCase {
         .uint(100_000),
         .uint(50_000),
         .array([.uint(7), .uint(2), .uint(3)]),
-        .map([]),
+        // LXMF 1.3.2 requires the implementation name and version (`LXMF.py:260-261`).
+        .map([
+          (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+          (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+        ]),
       ]))
     let cost = pnStampCostFromAppData(appData)
     XCTAssertEqual(cost, 7)

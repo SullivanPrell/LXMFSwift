@@ -25,7 +25,7 @@ import XCTest
 /// unhandled-message set spanning the whole store, so it is one queue per peer.
 final class PeerTableBoundTests: XCTestCase {
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   private func hash(_ index: Int) -> Data {
     var bytes = Data(repeating: 0, count: LXMessage.destinationLength)

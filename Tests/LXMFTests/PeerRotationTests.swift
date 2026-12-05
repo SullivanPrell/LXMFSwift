@@ -35,7 +35,7 @@ final class PeerRotationTests: XCTestCase {
   private static let bound = 10
 
   private func makeRouter() -> LXMRouter {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     router.setMaxPeers(Self.bound)
     return router
   }

@@ -29,7 +29,7 @@ import XCTest
 final class LXMRouterMissingAPITests: XCTestCase {
 
   private func makeRouter() -> LXMRouter {
-    LXMRouter(transport: Transport())
+    LXMRouter(transport: Transport.unenforced())
   }
 
   private func makeHash(_ byte: UInt8) -> Data {

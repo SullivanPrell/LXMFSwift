@@ -59,7 +59,7 @@ final class LXMPeerErrorDecodingTests: XCTestCase {
 
   /// The client download path asks the same question and must get it from the same place.
   func testTheClientDownloadPathUsesTheSharedDecoder() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     try router.register(identity: Identity(), transport: transport)
 

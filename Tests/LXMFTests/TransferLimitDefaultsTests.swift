@@ -21,7 +21,7 @@ import XCTest
 final class TransferLimitDefaultsTests: XCTestCase {
 
   func testLimitsDefaultToPythons() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     XCTAssertEqual(router.deliveryPerTransferLimit, 1000)
     XCTAssertEqual(router.propagationPerTransferLimit, 256)
     XCTAssertEqual(router.propagationPerSyncLimit, 10240)
@@ -30,7 +30,7 @@ final class TransferLimitDefaultsTests: XCTestCase {
   /// The client sends its delivery limit with a message request, as Python's does
   /// (`LXMRouter.py:1811-1813`).
   func testAClientAsksANodeForItsDeliveryLimit() throws {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     XCTAssertEqual(router.messageGetLimitValue(), .int(1000))
     router.deliveryPerTransferLimit = nil
     XCTAssertEqual(router.messageGetLimitValue(), .nil)

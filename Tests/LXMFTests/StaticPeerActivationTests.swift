@@ -149,7 +149,7 @@ final class StaticPeerActivationTests: XCTestCase {
   private var retained: [AnyObject] = []
 
   private func makeNode(staticPeers: [Data]) throws -> LXMRouter {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     retained.append(transport)
     let router = LXMRouter(transport: transport)
     router.propagationStampCost = 0

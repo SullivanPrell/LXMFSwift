@@ -38,7 +38,7 @@ final class OutboundStampCostExpiryTests: XCTestCase {
   private var file: URL { URL(fileURLWithPath: dir + "/outbound_stamp_costs") }
 
   private func router() -> LXMRouter {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     router.storagePath = dir
     return router
   }

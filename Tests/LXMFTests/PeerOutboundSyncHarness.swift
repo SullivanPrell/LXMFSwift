@@ -174,7 +174,7 @@ final class PeerOutboundSyncNetwork {
     // `LXMRouter.py:2869`). Cost 1 takes about two tries.
     let found = try XCTUnwrap(
       LXStamper.generateStamp(
-        material: tid, targetCost: 1, expandRounds: LXStamper.pnStampExpandRounds))
+        material: tid, targetCost: 1, expandRounds: LXStamper.pnExpandRounds))
     _ = router.addToMessageStore(
       lxmfData: body, transientID: tid, stampValue: found.value, stamp: found.stamp)
 

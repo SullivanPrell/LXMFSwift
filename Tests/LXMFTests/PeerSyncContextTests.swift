@@ -143,7 +143,7 @@ final class PeerSyncContextTests: XCTestCase {
   }
 
   private func makeTwoRouters() throws -> TwoRouters {
-    let transportA = Transport()
+    let transportA = Transport.unenforced()
     let aIdentity = Identity()
     let bIdentity = Identity()
     retained.append(transportA)

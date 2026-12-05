@@ -46,7 +46,7 @@ final class PeeringSettingsGuardTests: XCTestCase {
   }
 
   func testEverySettingTheLedgerNamesExistsOnTheRouter() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     let properties = Set(Mirror(reflecting: router).children.compactMap(\.label))
     XCTAssertFalse(properties.isEmpty, "reflection found no properties — the check is vacuous")
 

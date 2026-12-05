@@ -78,8 +78,8 @@ final class OpportunisticDeliveryProofTests: XCTestCase {
 
 /// Two transports on a lossless loopback, with an LXMF router on the receiving side only.
 private final class OpportunisticPair {
-  let senderTransport = Transport()
-  let receiverTransport = Transport()
+  let senderTransport = Transport.unenforced()
+  let receiverTransport = Transport.unenforced()
   let senderInterface = Loopback(name: "sender")
   let receiverInterface = Loopback(name: "receiver")
 

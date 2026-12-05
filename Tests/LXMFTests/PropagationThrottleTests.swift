@@ -204,15 +204,12 @@ final class PropagationThrottleTests: XCTestCase {
 
       let stamp: Data
       if stampIsValid {
-        // `pnStampExpandRounds`, not the default: a propagation stamp is computed over a
-        // 1000-round workblock (`LXStamper.swift:146`), so a stamp generated with the
-        // default rounds validates as *invalid*—which silently made this control case
-        // exercise the throttle path it exists to rule out.
+        // The propagation rounds, which validation accepts (`LXStamper.py:41-56`).
         stamp = try XCTUnwrap(
           LXStamper.generateStamp(
             messageID: Hashes.fullHash(lxmfData),
             stampCost: router.propagationStampCost,
-            expandRounds: LXStamper.pnStampExpandRounds))
+            expandRounds: LXStamper.pnExpandRounds))
       } else {
         // 32 bytes that are not a proof of work for this message. At the invalid case's
         // cost of 16 the chance of this passing by accident is 2^-16.
@@ -273,8 +270,8 @@ final class PropagationThrottleTests: XCTestCase {
   /// - Returns: The node, the remote router and the transports joining them.
   /// - Throws: An error raised while building either router.
   private func makeNodeAndRemote(stampCost: Double = 16) throws -> Network {
-    let nodeTransport = Transport()
-    let remoteTransport = Transport()
+    let nodeTransport = Transport.unenforced()
+    let remoteTransport = Transport.unenforced()
     retained.append(contentsOf: [nodeTransport, remoteTransport])
 
     let router = LXMRouter(transport: nodeTransport)

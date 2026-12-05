@@ -66,7 +66,7 @@ final class LXMF131Tests: XCTestCase {
   }
 
   func testRegisteringADeliveryIdentitySetsItsStampValue() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let delivery = try router.register(
       identity: Identity(), transport: transport, stampValue: 30)

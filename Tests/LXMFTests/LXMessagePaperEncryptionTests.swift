@@ -184,7 +184,7 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
   // MARK: - The paper route gets the same inbound handling as every other route
 
   func testIngestedPaperMessageFromIgnoredSenderIsNotDelivered() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let recipientID = Identity()
     let delivery = try router.register(identity: recipientID, transport: transport)
@@ -213,7 +213,7 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
   }
 
   func testIngestedPaperMessageIsSuppressedAsADuplicate() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let delivery = try router.register(identity: Identity(), transport: transport)
 

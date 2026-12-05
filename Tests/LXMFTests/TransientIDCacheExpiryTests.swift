@@ -28,7 +28,7 @@ final class TransientIDCacheExpiryTests: XCTestCase {
     return dir
   }
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   // MARK: - Constants
 

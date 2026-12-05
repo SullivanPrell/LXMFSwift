@@ -19,11 +19,11 @@ final class LXMStamperPropagationTests: XCTestCase {
   // MARK: - Constants
 
   func testPNStampExpandRounds() {
-    XCTAssertEqual(LXStamper.pnStampExpandRounds, 1000)
+    XCTAssertEqual(LXStamper.pnExpandRoundsLegacy, 1000)
   }
 
   func testPeeringExpandRounds() {
-    XCTAssertEqual(LXStamper.peeringExpandRounds, 25)
+    XCTAssertEqual(LXStamper.peeringExpandRoundsLegacy, 25)
   }
 
   func testStampSize() {

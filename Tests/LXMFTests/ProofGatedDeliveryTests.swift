@@ -219,8 +219,8 @@ private final class StateLog {
 /// Dropping and holding are what make this defect observable: every existing link test uses a
 /// perfect channel, where a message is always proved the instant it is sent.
 private final class LoopbackPair {
-  let senderTransport = Transport()
-  let receiverTransport = Transport()
+  let senderTransport = Transport.unenforced()
+  let receiverTransport = Transport.unenforced()
   let senderInterface = GatedInterface(name: "sender")
   let receiverInterface = GatedInterface(name: "receiver")
 

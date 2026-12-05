@@ -253,7 +253,7 @@ final class LXMessageTests: XCTestCase {
   // MARK: - LXMRouter delivery
 
   func testRouterReceivesOpportunisticDelivery() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
 
     let srcIdentity = Identity()
     let dstIdentity = Identity()
@@ -275,7 +275,7 @@ final class LXMessageTests: XCTestCase {
 
     // Receiver side
     let receiverRouter = LXMRouter(transport: transport)
-    let receiverTransport = Transport()
+    let receiverTransport = Transport.unenforced()
     let _ = try receiverRouter.register(identity: dstIdentity, transport: receiverTransport)
 
     // Manually inject path + identity so sender can reach dst

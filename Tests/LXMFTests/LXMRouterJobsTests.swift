@@ -171,7 +171,7 @@ final class LXMRouterJobsTests: XCTestCase {
   }
 
   func testPropagationOnlyRoutinesDoNotRunOnAPlainClient() {
-    let client = LXMRouter(transport: Transport())  // never enablePropagation
+    let client = LXMRouter(transport: Transport.unenforced())  // never enablePropagation
     var ran: Set<String> = []
     for _ in 1...336 { ran.formUnion(client.jobs()) }
 
@@ -239,7 +239,7 @@ final class LXMRouterJobsTests: XCTestCase {
   private var retained: [Transport] = []
 
   private func makePropagationNode() throws -> LXMRouter {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     retained.append(transport)
     let router = LXMRouter(transport: transport)
     try router.register(identity: Identity(), transport: transport)

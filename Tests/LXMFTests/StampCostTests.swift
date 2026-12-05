@@ -82,7 +82,7 @@ struct StampCostTests {
 
   static func propagationRouter() throws -> (LXMRouter, String) {
     let dir = NSTemporaryDirectory() + "lxmf_stampcost_\(UUID().uuidString)"
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: dir)
     return (router, dir)
   }
@@ -123,7 +123,7 @@ struct StampCostTests {
       expected[transientID] = row.value
     }
 
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: dir)
 
     for (transientID, value) in expected {
@@ -146,7 +146,7 @@ struct StampCostTests {
 
   @Test("set_inbound_stamp_cost and the delivery announce match Python byte for byte")
   func deliveryAnnounce() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let delivery = try router.register(
       identity: Identity(), transport: transport, displayName: "Alice")
@@ -163,7 +163,7 @@ struct StampCostTests {
 
   @Test("set_inbound_stamp_cost refuses a destination that is not registered")
   func inboundCostUnregistered() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     #expect(
       !router.setInboundStampCost(destinationHash: Data(repeating: 1, count: 16), stampCost: 8))
   }
@@ -179,7 +179,7 @@ struct StampCostTests {
 
   @Test("the node announce carries ceilings at index 5 and fractional costs at index 7")
   func nodeAnnounce() {
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     for row in V.nodeAnnounces {
       router.propagationStampCost = row.costs[0]
       router.propagationStampCostFlexibility = row.costs[1]
@@ -216,14 +216,18 @@ struct StampCostTests {
 
   @Test("the outbound propagation cost is index 7's, clamped to STAMP_COST_CAP")
   func outboundPropagationCost() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let node = Data((0..<16).map { UInt8($0) + 0x70 })
     router.outboundPropagationNode = node
     func announced(_ costs: [MsgPack.Value], index7: [MsgPack.Value]?) {
       var items: [MsgPack.Value] = [
         .bool(false), .uint(1_700_000_000), .bool(true), .uint(256), .uint(10_240),
-        .array(costs), .map([]),
+        .array(costs),
+        .map([
+          (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+          (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+        ]),
       ]
       if let index7 { items.append(.array(index7)) }
       let identity = Identity()
@@ -240,15 +244,15 @@ struct StampCostTests {
 
   // MARK: - Defaults and configuration
 
-  @Test("cost defaults are LXMF 1.3.0's (LXMRouter.py:63-67, :76)")
+  @Test("cost defaults are LXMF 1.3.2's (LXMRouter.py:63-67, :76)")
   func defaults() {
-    #expect(LXMRouter.defaultPeeringCost == 18.0)
-    #expect(LXMRouter.defaultMaxPeeringCost == 26.0)
+    #expect(LXMRouter.defaultPeeringCost == 23.2)
+    #expect(LXMRouter.defaultMaxPeeringCost == 31.5)
     #expect(LXMRouter.propagationStampCostMin == 13.0)
     #expect(LXMRouter.defaultPropagationStampCostFlexibility == 3.0)
-    #expect(LXMRouter.defaultPropagationStampCost == 16.0)
+    #expect(LXMRouter.defaultPropagationStampCost == 22.5)
     #expect(LXMRouter.pnStampThrottle == 300)
-    let router = LXMRouter(transport: Transport())
+    let router = LXMRouter(transport: Transport.unenforced())
     #expect(router.pnStampThrottle == 300)
     router.pnStampThrottle = 900
     #expect(router.pnStampThrottle == 900)
@@ -258,9 +262,9 @@ struct StampCostTests {
   func lxmdTemplate() {
     let template = LXMDConfig.exampleConfig
     for line in [
-      "# propagation_stamp_cost_target = 16.0", "# propagation_stamp_cost_flexibility = 3.0",
-      "# propagation_stamp_throttle = 5", "# peering_cost = 18.0",
-      "# remote_peering_cost_max = 26.0",
+      "# propagation_stamp_cost_target = 22.5", "# propagation_stamp_cost_flexibility = 3.0",
+      "# propagation_stamp_throttle = 5", "# peering_cost = 23.2",
+      "# remote_peering_cost_max = 31.5",
     ] {
       #expect(template.contains(line), "\(line)")
     }
@@ -270,7 +274,7 @@ struct StampCostTests {
 
   @Test("the delivery destination's link cost is 3.25")
   func deliveryLinkCost() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     let delivery = try router.register(identity: Identity(), transport: transport)
     #expect(delivery.getLinkCost(StampSettings()) == 3.25)
@@ -278,7 +282,7 @@ struct StampCostTests {
 
   @Test("the propagation destination exists only once propagation is enabled, at link cost 3.25")
   func propagationDestination() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     try router.register(identity: Identity(), transport: transport)
     #expect(router.propagationDestination == nil)
@@ -292,7 +296,7 @@ struct StampCostTests {
 
   @Test("the router wants lxmf.delivery and lxmf.propagation from the destination-type filter")
   func wantsDestinationTypes() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)
     for name in ["lxmf.delivery", "lxmf.propagation"] {
       #expect(transport.unwantsDestinationType(name, requester: transport.applicationIdentity.hash))

@@ -169,9 +169,10 @@ public func stampCostFromAppData(_ appData: Data?) -> Double? {
 
 /// Whether `appData` is a propagation node announce Python accepts.
 ///
-/// Mirrors Python's `pn_announce_data_is_valid` (LXMF 1.3.0 `LXMF.py:239-272`): seven or more
+/// Mirrors Python's `pn_announce_data_is_valid` (LXMF 1.3.2 `LXMF.py:239-274`): seven or more
 /// elements, a numeric timebase and limits, a boolean node state, three numeric costs at index 5,
-/// a metadata map at index 6, and three numeric costs at index 7 when present.
+/// a metadata map at index 6 holding `pnMetaImplName` and `pnMetaVersion`, and three numeric
+/// costs at index 7 when present.
 public func propagationNodeAnnounceDataIsValid(_ appData: Data?) -> Bool {
   guard let appData,
     case .array(let items) = (try? ReticulumSwift.MsgPack.decode(appData)),
@@ -183,8 +184,19 @@ public func propagationNodeAnnounceDataIsValid(_ appData: Data?) -> Bool {
   }
   guard announcedNumber(items[1]) != nil, case .bool = items[2],
     announcedNumber(items[3]) != nil, announcedNumber(items[4]) != nil,
-    costs(items[5]), case .map = items[6]
+    costs(items[5]), case .map(let metadata) = items[6]
   else { return false }
+  let keys = Set(
+    metadata.compactMap { key, _ -> UInt64? in
+      switch key {
+      case .uint(let k): return k
+      case .int(let k): return UInt64(exactly: k)
+      default: return nil
+      }
+    })
+  guard keys.contains(UInt64(pnMetaImplName)), keys.contains(UInt64(pnMetaVersion)) else {
+    return false
+  }
   return items.count == 7 || costs(items[7])
 }
 
@@ -268,7 +280,7 @@ public let lxmfSwiftVersion = "1.16.0"
 /// The LXMF release this package matches.
 ///
 /// It moves only when parity with a new release is verified.
-public let lxmfProtocolVersion = "1.3.0"
+public let lxmfProtocolVersion = "1.3.2"
 
 /// The implementation name a propagation node announces under `pnMetaImplName`.
 ///

@@ -22,7 +22,7 @@ final class LXMFInboundEnforcementTests: XCTestCase {
     router: LXMRouter, src: Destination, dst: Destination,
     srcId: Identity, dstId: Identity
   ) {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let srcId = Identity()
     let dstId = Identity()
     let src = try Destination(

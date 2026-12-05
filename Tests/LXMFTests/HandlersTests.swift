@@ -18,7 +18,7 @@ import XCTest
 
 final class HandlersTests: XCTestCase {
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   // MARK: - LXMFDeliveryAnnounceHandler
 

@@ -16,7 +16,7 @@ import XCTest
 final class LXMPropagationSyncTests: XCTestCase {
 
   private func makeRouter() -> LXMRouter {
-    LXMRouter(transport: Transport())
+    LXMRouter(transport: Transport.unenforced())
   }
 
   // MARK: - Default state
@@ -163,7 +163,7 @@ final class LXMPropagationSyncTests: XCTestCase {
 
 final class MessageListResponseTests: XCTestCase {
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
 
   private func makeReceipt() -> RequestReceipt {
     RequestReceipt(requestID: Data(repeating: 0x01, count: 16), path: "/get", requestSize: 0)
@@ -261,7 +261,7 @@ final class MessageListResponseTests: XCTestCase {
 
 final class MessageGetResponseTests: XCTestCase {
 
-  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport()) }
+  private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }
   private func makeReceipt() -> RequestReceipt {
     RequestReceipt(requestID: Data(repeating: 0x02, count: 16), path: "/get", requestSize: 0)
   }

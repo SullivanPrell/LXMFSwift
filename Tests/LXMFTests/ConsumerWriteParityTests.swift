@@ -41,7 +41,7 @@ final class ConsumerWriteParityTests: XCTestCase {
 
   private func makePeer() -> LXMPeer {
     LXMPeer(
-      router: LXMRouter(transport: Transport()),
+      router: LXMRouter(transport: Transport.unenforced()),
       destinationHash: Data(repeating: 0xAA, count: LXMessage.destinationLength))
   }
 
