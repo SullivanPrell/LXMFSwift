@@ -5,6 +5,8 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.17.0]—LXMF 1.3.2: stamps over the bare material and required PN metadata
+
 LXMFSwift requires ReticulumSwift 1.33.0, which enforces stamps and stamps every link request,
 as RNS 1.6.2 does.
 
