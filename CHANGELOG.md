@@ -5,6 +5,12 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Behavior change: the platform floor is iOS 18 and macOS 15**, up from iOS 16 and macOS 13,
+  and the package needs Swift 6.0 tools (Xcode 16). Every target still builds in the Swift 5
+  language mode. ReticulumSwift moves to the same floor.
+
 ## [1.17.0]—LXMF 1.3.2: stamps over the bare material and required PN metadata
 
 LXMFSwift requires ReticulumSwift 1.33.0, which enforces stamps and stamps every link request,

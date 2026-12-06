@@ -1,4 +1,4 @@
-// swift-tools-version:5.9
+// swift-tools-version: 6.0
 import PackageDescription
 import Foundation
 
@@ -17,7 +17,7 @@ let reticulumDependency: Package.Dependency = useLocalDeps
 
 let package = Package(
     name: "LXMFSwift",
-    platforms: [.macOS(.v13), .iOS(.v16)],
+    platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "LXMF", targets: ["LXMF"]),
     ],
@@ -38,5 +38,7 @@ let package = Package(
                 .product(name: "ReticulumSwift", package: "ReticulumSwift"),
             ]
         ),
-    ]
+    ],
+    // Swift 6 mode waits for OPS-12 Phase 2.
+    swiftLanguageModes: [.v5]
 )
