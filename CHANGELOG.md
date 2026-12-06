@@ -5,9 +5,9 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
-## [1.18.0]—iOS 18 and macOS 15 floor, ReticulumSwift 1.34.0
+## [1.18.0]—iOS 18 and macOS 15 floor, ReticulumSwift 1.34.1
 
-LXMFSwift requires ReticulumSwift 1.34.0, which moves to the same floor and makes its callback
+LXMFSwift requires ReticulumSwift 1.34.1, which moves to the same floor and makes its callback
 types `@Sendable`. In the Swift 5 language mode LXMFSwift builds against it with warnings.
 
 ### Changed
