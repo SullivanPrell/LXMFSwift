@@ -974,7 +974,7 @@ public final class LXMRouter: @unchecked Sendable {
       let ratchetFile = URL(fileURLWithPath: storagePath)
         .appendingPathComponent("ratchets")
         .appendingPathComponent("\(hexHash).ratchets")
-      try? delivery.enableRatchets(path: ratchetFile)
+      _ = try? delivery.enableRatchets(path: ratchetFile)
     }
     if enforceRatchets {
       delivery.enforceRatchets()
@@ -3443,7 +3443,7 @@ public final class LXMRouter: @unchecked Sendable {
 
     isPropagationNode = true
     propagationNodeStartTime = Date().timeIntervalSince1970
-    try? announcePropagationNode()  // mirrors Python enable_propagation() line 666
+    _ = try? announcePropagationNode()  // mirrors Python enable_propagation() line 666
 
     // Register the offer and message_get request handlers on the propagation destination.
     // Mirrors Python's enable_propagation() lines 650-651.
@@ -3536,7 +3536,7 @@ public final class LXMRouter: @unchecked Sendable {
     isPropagationNode = false
     propagationNodeStartTime = nil
     // mirrors Python disable_propagation() line 675 (re-announces with node_state=false)
-    try? announcePropagationNode()
+    _ = try? announcePropagationNode()
   }
 
   /// Process a resource uploaded to the propagation destination (from a client or peer).
@@ -3600,11 +3600,8 @@ public final class LXMRouter: @unchecked Sendable {
     } else {
       // Python encodes the error code with `msgpack.packb([ERROR_INVALID_STAMP])`; the
       // code is > 127, so it travels as a msgpack uint (`swift_devel/bugs/053`).
-      if let reject = try? MsgPack.encode(
-        .array([.uint(UInt64(LXMPeerError.invalidStamp.rawValue))]))
-      {
-        _ = try? link.send(reject)
-      }
+      let reject = MsgPack.encode(.array([.uint(UInt64(LXMPeerError.invalidStamp.rawValue))]))
+      _ = try? link.send(reject)
       try? link.teardown()
     }
   }
