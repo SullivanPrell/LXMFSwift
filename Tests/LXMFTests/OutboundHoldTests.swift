@@ -89,13 +89,13 @@ struct OutboundHoldTests {
   func slowPathCacheExpiry(offset: TimeInterval, slow: Bool) throws {
     let node = try SingleNode()
     let destination = node.remoteDestination.hash
-    var now: TimeInterval = 1000
-    node.router.clock = { now }
+    let now = Locked<TimeInterval>(wrappedValue: 1000)
+    node.router.clock = { now.wrappedValue }
     node.setSlowestBitrate(1600)
     #expect(node.router.slowPath(destination))
 
     node.setSlowestBitrate(1_000_000)
-    now += offset
+    now.wrappedValue += offset
     #expect(node.router.slowPath(destination) == slow)
   }
 
@@ -256,10 +256,10 @@ struct OutboundHoldTests {
   func establishedLinkRunsAPass() async throws {
     let pair = try AnnouncedPair()
     // This wire completes a handshake inside `Link.initiate`, so hold B's link proof for later.
-    var proof: Packet?
+    let proof = Locked<Packet?>(wrappedValue: nil)
     pair.ifaceB.dropOutbound = { packet in
       guard packet.packetType == .proof else { return false }
-      proof = packet
+      proof.wrappedValue = packet
       return true
     }
     let first = try pair.message(method: .direct)
@@ -270,7 +270,7 @@ struct OutboundHoldTests {
     #expect(second.state == .outbound)
 
     pair.ifaceB.dropOutbound = nil
-    let held = try Packet.unpack(try #require(proof).pack())
+    let held = try Packet.unpack(try #require(proof.wrappedValue).pack())
     pair.ifaceA.inboundHandler?(held, pair.ifaceA)
 
     try await waitUntil { first.state == .sending && second.state == .sending }
@@ -387,8 +387,8 @@ struct ScheduleRow: CustomTestStringConvertible {
   }
 }
 
-private let lowest: (ClosedRange<Double>) -> Double = { $0.lowerBound }
-private let highest: (ClosedRange<Double>) -> Double = { $0.upperBound }
+private let lowest: @Sendable (ClosedRange<Double>) -> Double = { $0.lowerBound }
+private let highest: @Sendable (ClosedRange<Double>) -> Double = { $0.upperBound }
 
 /// `schedule_attempt`, from LXMF 1.2.1 (`LXMRouter.py:1805-1823`).
 let scheduleRows: [ScheduleRow] = [

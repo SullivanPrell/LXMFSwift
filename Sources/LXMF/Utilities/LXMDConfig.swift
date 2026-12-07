@@ -14,7 +14,7 @@ import Foundation
 /// Python reference: LXMF/Utilities/lxmd.py
 
 /// Configuration parsing for the LXMF propagation daemon.
-public enum LXMDConfig {
+public enum LXMDConfig: Sendable {
 
   // MARK: - Timing constants
 
@@ -29,7 +29,7 @@ public enum LXMDConfig {
   // MARK: - Peering settings ledger
 
   /// How a peering key in `exampleConfig` is answered by the port.
-  public enum SettingBacking: Equatable {
+  public enum SettingBacking: Equatable, Sendable {
     /// The name of the `LXMRouter` property that carries this key's value.
     case setting(String)
     /// The port does not implement this key, for the stated reason.

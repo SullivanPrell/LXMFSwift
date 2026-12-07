@@ -22,12 +22,16 @@ import ReticulumSwift
 ///   [N bytes]  msgpack([timestamp_f64, title_bytes, content_bytes, fields_dict, stamp?])
 ///
 /// Signature covers: dest_hash + src_hash + msgpack(payload) + SHA256(above).
-public final class LXMessage {
+///
+/// `@unchecked Sendable`: an app builds it and the router's link and resource callbacks update
+/// it. Its delivery state is read and written under `stateLock`, and its other stored
+/// properties are `@Locked`.
+public final class LXMessage: @unchecked Sendable {
 
   // MARK: - State
 
   /// Delivery state of a message.
-  public enum State: UInt8 {
+  public enum State: UInt8, Sendable {
     case generating = 0x00
     case outbound = 0x01
     case sending = 0x02
@@ -41,7 +45,7 @@ public final class LXMessage {
   // MARK: - Representation
 
   /// Wire representation a message was carried in.
-  public enum Representation: UInt8 {
+  public enum Representation: UInt8, Sendable {
     case unknown = 0x00
     case packet = 0x01
     case resource = 0x02
@@ -55,7 +59,7 @@ public final class LXMessage {
   // MARK: - Delivery method
 
   /// Route a message is delivered over.
-  public enum Method: UInt8 {
+  public enum Method: UInt8, Sendable {
     case unknown = 0x00
     case opportunistic = 0x01
     case direct = 0x02
@@ -66,7 +70,7 @@ public final class LXMessage {
   // MARK: - Unverified reasons
 
   /// Why a message's signature could not be verified.
-  public enum UnverifiedReason: UInt8 {
+  public enum UnverifiedReason: UInt8, Sendable {
     case sourceUnknown = 0x01
     case signatureInvalid = 0x02
   }
@@ -112,42 +116,42 @@ public final class LXMessage {
   // MARK: - Properties
 
   /// Destination hash the message is addressed to.
-  public var destinationHash: Data
+  @Locked public var destinationHash: Data
   /// Destination hash the message was sent from.
-  public var sourceHash: Data
+  @Locked public var sourceHash: Data
 
   /// The Destination the message was sent from (outbound) or implied by
   /// `sourceHash` (inbound).
   ///
   /// May be nil for received messages whose
   /// source identity is not locally known.
-  public private(set) var destination: Destination?
+  @Locked public private(set) var destination: Destination?
   /// Source destination, when the sender is known locally.
-  public private(set) var source: Destination?
+  @Locked public private(set) var source: Destination?
 
   /// Message title bytes.
-  public var title: Data
+  @Locked public var title: Data
   /// Message content bytes.
-  public var content: Data
+  @Locked public var content: Data
   /// Field map carried alongside the title and content.
-  public var fields: [Int: Any]
+  @Locked public var fields: [Int: Any]
 
   /// Unix timestamp, in seconds, the message was stamped with.
-  public var timestamp: TimeInterval?
+  @Locked public var timestamp: TimeInterval?
   /// Message hash, set once the message is packed.
-  public private(set) var hash: Data?
+  @Locked public private(set) var hash: Data?
   /// Message identifier, set once the message is packed.
-  public private(set) var messageID: Data?
+  @Locked public private(set) var messageID: Data?
   /// Sender signature, set once the message is packed.
-  public private(set) var signature: Data?
+  @Locked public private(set) var signature: Data?
   /// Packed wire bytes, set once the message is packed.
-  public private(set) var packed: Data?
+  @Locked public private(set) var packed: Data?
 
   /// Propagation-node wire format: msgpack([timestamp_f64, [lxmf_bytes]]).
   ///
   /// Matches Python's `LXMessage.propagation_packed`.
   /// Set by `pack()` alongside `packed`.
-  public private(set) var propagationPacked: Data?
+  @Locked public private(set) var propagationPacked: Data?
 
   /// Paper-delivery wire format: `packed[:16] + destination.encrypt(packed[16:])`.
   ///
@@ -158,31 +162,31 @@ public final class LXMessage {
   /// because it is how the message is addressed; everything after it is encrypted to
   /// the destination identity, so a printed or photographed paper message is readable
   /// only by the addressee (`bugs/026`).
-  public private(set) var paperPacked: Data?
+  @Locked public private(set) var paperPacked: Data?
 
   /// Proof-of-work stamp (32 bytes).
   ///
   /// Set by `pack()` when `stampCost != nil`.
   /// Appended as index 4 of the msgpack payload array (after fields).
   /// Matches Python `LXMessage.stamp`.
-  public private(set) var stamp: Data?
+  @Locked public private(set) var stamp: Data?
 
   /// Target stamp difficulty: minimum leading zero bits in SHA256(workblock+stamp).
   /// nil means no stamp is required/generated.
-  public var stampCost: Double?
+  @Locked public var stampCost: Double?
 
   /// HKDF expand rounds for the workblock this message's stamp is generated over.
   ///
   /// Defaults to `LXStamper.defaultExpandRounds`. Validation doesn't read it: it tries the bare
   /// message ID, then `LXStamper.defaultExpandRoundsLegacy`, as Python does.
-  public var stampExpandRounds: Int = LXStamper.defaultExpandRounds
+  @Locked public var stampExpandRounds: Int = LXStamper.defaultExpandRounds
 
   /// True if the stamp has been validated against `stampCost`.
-  public private(set) var stampValid: Bool = false
+  @Locked public private(set) var stampValid: Bool = false
   /// Leading zero bit count of the stamp (its "value").
   ///
   /// Set by `validateStamp`.
-  public private(set) var stampValue: Double?
+  @Locked public private(set) var stampValue: Double?
 
   /// Delivery state, and the one place a change to it is announced.
   ///
@@ -239,26 +243,26 @@ public final class LXMessage {
   }
 
   /// Route the message was delivered over.
-  public var method: Method = .unknown
+  @Locked public var method: Method = .unknown
   /// Wire representation the message was carried in.
-  public var representation: Representation = .unknown
+  @Locked public var representation: Representation = .unknown
   /// Route the sender asked for, when one was set.
-  public var desiredMethod: Method?
+  @Locked public var desiredMethod: Method?
 
   /// Whether the message was received rather than composed.
-  public var incoming: Bool = false
+  @Locked public var incoming: Bool = false
   /// Whether the sender signature verified.
-  public var signatureValidated: Bool = false
+  @Locked public var signatureValidated: Bool = false
   /// Why the signature could not be verified, when it was not.
-  public var unverifiedReason: UnverifiedReason?
+  @Locked public var unverifiedReason: UnverifiedReason?
   /// Whether the transport leg was encrypted.
-  public var transportEncrypted: Bool = false
+  @Locked public var transportEncrypted: Bool = false
 
   /// Human-readable description of the transport encryption in use.
   ///
   /// Mirrors Python's `LXMessage.transport_encryption` string attribute.
   /// Possible values: `"Curve25519"`, `"AES-256"`, `"Unencrypted"`, or `nil`.
-  public var transportEncryptionDescription: String?
+  @Locked public var transportEncryptionDescription: String?
 
   // MARK: - Encryption description constants (mirrors Python class attrs)
 
@@ -299,7 +303,7 @@ public final class LXMessage {
   public static let costTicket: Double = 0x100
 
   /// Delivery attempts made so far.
-  public var deliveryAttempts: Int = 0
+  @Locked public var deliveryAttempts: Int = 0
   /// Unix timestamp of the next delivery attempt.
   ///
   /// The announce handlers write it from the announce thread (`Handlers.py:26`, `:48`).
@@ -312,7 +316,7 @@ public final class LXMessage {
   /// The router rediscovers a path only after an attempt was sent on it.
   ///
   /// Python: `LXMessage.sent_on_path` (`LXMessage.py:181`).
-  public var sentOnPath = false
+  @Locked public var sentOnPath = false
   /// Whether the next attempt waits on a requested path, and goes as soon as the path arrives.
   ///
   /// The announce handlers read it from the announce thread (`Handlers.py:25`, `:47`).
@@ -328,12 +332,12 @@ public final class LXMessage {
   /// `LXMRouter.maxDeliveryAttempts`.
   ///
   /// Python: `LXMessage.max_delivery_attempts` (`LXMessage.py:183`).
-  public var maxDeliveryAttempts: Int?
+  @Locked public var maxDeliveryAttempts: Int?
   /// The least timeout an opportunistic attempt's receipt gets, set when the round trip is long
   /// enough to need one; `nil` leaves the transport's timeout.
   ///
   /// Python: `LXMessage.receipt_timeout` (LXMF 1.2.1 `LXMessage.py:195`).
-  public var receiptTimeout: TimeInterval?
+  @Locked public var receiptTimeout: TimeInterval?
   /// Whether the router's last attempt went out on a slow path.
   ///
   /// The outbound pass writes it and a receipt callback reads it, on different threads.
@@ -347,9 +351,9 @@ public final class LXMessage {
   /// Whether the router has re-requested the path after a link that never activated.
   ///
   /// Python sets the attribute `path_request_retried` on the message (`LXMRouter.py:2890-2893`).
-  var pathRequestRetried = false
+  @Locked var pathRequestRetried = false
   /// Delivery progress, from zero to one.
-  public var progress: Double = 0
+  @Locked public var progress: Double = 0
 
   /// An outbound ticket (`ticketLength` bytes) received from the destination router.
   ///
@@ -357,37 +361,37 @@ public final class LXMessage {
   /// (`truncatedHash(ticket + messageID)`) instead of a full proof-of-work stamp.
   ///
   /// Mirrors Python's `LXMessage.outbound_ticket`.
-  public var outboundTicket: Data?
+  @Locked public var outboundTicket: Data?
 
   /// The propagation stamp cost this message was last stamped for.
   ///
   /// Python's `propagation_target_cost` (`LXMessage.py:162`, `:354`).
-  public internal(set) var propagationTargetCost: Double?
+  @Locked public internal(set) var propagationTargetCost: Double?
 
   /// Whether `pack()` leaves the stamp out, for the router to add off the caller's thread.
   ///
   /// `LXMRouter.send(_:)` clears it when an outbound ticket applies or no stamp is required.
   ///
   /// Mirrors Python's `LXMessage.defer_stamp` (`LXMessage.py:163`).
-  public var deferStamp = true
+  @Locked public var deferStamp = true
 
   /// Whether the router generates a propagated message's propagation stamp off the caller's
   /// thread.
   ///
   /// Mirrors Python's `LXMessage.defer_propagation_stamp` (`LXMessage.py:164`).
-  public var deferPropagationStamp = true
+  @Locked public var deferPropagationStamp = true
 
   /// Whether the router failed or cancelled this message while generating a deferred stamp.
   ///
   /// Mirrors the attribute Python's `process_deferred_stamps` sets (`LXMRouter.py:2667`).
-  public internal(set) var stampGenerationFailed = false
+  @Locked public internal(set) var stampGenerationFailed = false
 
   /// When `true`, the sending `LXMRouter` generates an inbound ticket and
   /// include it in `fields[Field.ticket]` before packing, allowing the recipient
   /// to reply without spending proof-of-work compute.
   ///
   /// Mirrors Python's `LXMessage.include_ticket` init parameter.
-  public var includeTicket: Bool = false
+  @Locked public var includeTicket: Bool = false
 
   /// Instance-level cache for the propagation-node PoW stamp.
   ///
@@ -396,12 +400,12 @@ public final class LXMessage {
   /// unsafe because Swift reuses memory addresses for newly allocated objects,
   /// causing stale cache hits after an earlier message at the same address was
   /// deallocated.
-  private(set) var propagationStamp: Data?
+  @Locked private(set) var propagationStamp: Data?
 
   /// Whether to auto-compress the resource when sending via RNS.Resource.
   ///
   /// Mirrors Python's `LXMessage.auto_compress`.
-  public var autoCompress: Bool = true
+  @Locked public var autoCompress: Bool = true
 
   /// Whether this message originated from a source identity that is currently
   /// on the local blackhole list.
@@ -410,7 +414,7 @@ public final class LXMessage {
   /// identity is recalled. The router drops blackholed messages before
   /// delivering them to the application.
   /// Mirrors Python's `LXMessage.source_blackholed`.
-  public var sourceBlackholed: Bool = false
+  @Locked public var sourceBlackholed: Bool = false
 
   /// The delivery receipt for a DIRECT packet-representation send, once one exists.
   ///
@@ -418,12 +422,12 @@ public final class LXMessage {
   /// held here so an application can read the true transport state—round-trip time, timeout
   /// instant, whether a proof arrived—instead of inferring delivery from the fact that
   /// `send()` returned. That inference was `bugs/014`.
-  public var deliveryReceipt: PacketReceipt?
+  @Locked public var deliveryReceipt: PacketReceipt?
 
   /// Fires when the message is delivered.
-  public var onDelivery: ((LXMessage) -> Void)?
+  @Locked public var onDelivery: (@Sendable (LXMessage) -> Void)?
   /// Fires when delivery fails for good.
-  public var onFailed: ((LXMessage) -> Void)?
+  @Locked public var onFailed: (@Sendable (LXMessage) -> Void)?
 
   /// Fires on every change of ``state``, from wherever the change was made.
   ///
@@ -440,7 +444,7 @@ public final class LXMessage {
   ///
   /// Set it before handing the message to the router. Fired outside `state`'s lock, on whichever
   /// thread made the change—an application that touches its UI must hop to the main queue.
-  public var onStateChange: ((LXMessage) -> Void)?
+  @Locked public var onStateChange: (@Sendable (LXMessage) -> Void)?
 
   // MARK: - Init (outbound)
 
@@ -746,7 +750,7 @@ public final class LXMessage {
   // MARK: - Unpacking (inbound)
 
   /// Failures raised by message packing and unpacking.
-  public enum LXMessageError: Error {
+  public enum LXMessageError: Error, Sendable {
     case malformed
     case missingIdentity
     case missingPrivateKey

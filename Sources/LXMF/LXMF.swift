@@ -20,7 +20,7 @@ public let appName = "lxmf"
 // MARK: - Field identifiers (mirrors LXMF/LXMF.py)
 
 /// Field identifiers carried in a message's field map.
-public enum Field: UInt8 {
+public enum Field: UInt8, Sendable {
   case embeddedLXMs = 0x01
   case telemetry = 0x02
   case telemetryStream = 0x03
@@ -51,7 +51,7 @@ public enum Field: UInt8 {
 // MARK: - Reaction dict indices (mirrors LXMF.py REACTION_TO / REACTION_CONTENT)
 
 /// Keys of the reaction field's map.
-public enum ReactionField: UInt8 {
+public enum ReactionField: UInt8, Sendable {
   case reactionTo = 0x00  // Python: REACTION_TO—Bytes, full LXMessage.hash
   case reactionContent = 0x01  // Python: REACTION_CONTENT—Bytes, reaction content in UTF-8
 }
@@ -59,14 +59,14 @@ public enum ReactionField: UInt8 {
 // MARK: - Comment dict indices (mirrors LXMF.py COMMENT_FOR)
 
 /// Keys of the comment field's map.
-public enum CommentField: UInt8 {
+public enum CommentField: UInt8, Sendable {
   case commentFor = 0x00  // Python: COMMENT_FOR—Bytes, full LXMessage.hash
 }
 
 // MARK: - Continuation dict indices (mirrors LXMF.py CONTINUATION_OF)
 
 /// Keys of the continuation field's map.
-public enum ContinuationField: UInt8 {
+public enum ContinuationField: UInt8, Sendable {
   case continuationOf = 0x00  // Python: CONTINUATION_OF—Bytes, full LXMessage.hash
 }
 
@@ -77,7 +77,7 @@ public enum ContinuationField: UInt8 {
 ///
 /// The `codec2_*` names keep their 1.7.1 spelling until 2.0.0: a renamed case breaks every
 /// exhaustive `switch` over this type.
-public enum AudioMode: UInt8 {
+public enum AudioMode: UInt8, Sendable {
   case codec2_450PWB = 0x01  // Python: AM_CODEC2_450PWB
   case codec2_450 = 0x02  // Python: AM_CODEC2_450
   case codec2_700C = 0x03  // Python: AM_CODEC2_700C
@@ -292,7 +292,7 @@ public let pnImplementationName = "LXMFSwift"
 // MARK: - Message renderer modes (mirrors LXMF.py RENDERER_* constants)
 
 /// Mirrors Python `RENDERER_PLAIN/MICRON/MARKDOWN/BBCODE` constants.
-public enum RendererMode: UInt8 {
+public enum RendererMode: UInt8, Sendable {
   case plain = 0x00  // Python: RENDERER_PLAIN
   case micron = 0x01  // Python: RENDERER_MICRON
   case markdown = 0x02  // Python: RENDERER_MARKDOWN
@@ -345,7 +345,7 @@ public func pnStampCostFromAppData(_ appData: Data?) -> Double? {
 /// (`LXMF/LXMRouter.py:2367-2373`) as `pn_config[1..6]`. `pnNameFromAppData` and
 /// `pnStampCostFromAppData` each re-decode the same array for one field; this type exists for the
 /// caller that needs most of them at once, rather than adding a third partial decoder.
-struct PropagationNodeAnnounce {
+struct PropagationNodeAnnounce: Sendable {
   /// `pn_config[1]`—the node's peering timebase.
   let timebase: TimeInterval
   /// `pn_config[2]`—whether the node is currently acting as a propagation node.

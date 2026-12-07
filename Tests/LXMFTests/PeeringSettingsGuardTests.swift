@@ -54,12 +54,13 @@ final class PeeringSettingsGuardTests: XCTestCase {
       guard case .setting(let name) = backing else { continue }
       // `Mirror` reports *stored* properties. A setting that has been encapsulated
       // (`swift_devel/bugs/055`) is stored as `unsafeName` behind a lock-taking accessor
-      // named `name`, so both spellings are the same setting. Accepting either keeps the
-      // guard's purpose—a renamed or deleted setting still matches neither and still
-      // fails—while not treating "was made thread-safe" as "was removed".
+      // named `name`, and a `@Locked` one as `_name`, so all three spellings are the same
+      // setting. Accepting any keeps the guard's purpose—a renamed or deleted setting still
+      // matches none and still fails—while not treating "was made thread-safe" as "was
+      // removed".
       let stored = "unsafe" + name.prefix(1).uppercased() + name.dropFirst()
       XCTAssertTrue(
-        properties.contains(name) || properties.contains(stored),
+        properties.contains(name) || properties.contains(stored) || properties.contains("_" + name),
         """
         the ledger says `\(key)` is backed by `LXMRouter.\(name)`, and the \
         router has neither that property nor its `\(stored)` backing store — \

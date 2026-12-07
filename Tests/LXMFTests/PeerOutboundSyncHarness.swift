@@ -25,7 +25,8 @@ import XCTest
 /// complete *inside* `Link.initiate`, and any state write placed after a callout stomps a
 /// later transition. Over a real network the same code works either way, so a synchronous wire is
 /// the only cheap way to observe the ordering bug at all.
-final class PeerOutboundSyncNetwork {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+final class PeerOutboundSyncNetwork: @unchecked Sendable {
 
   let routerA: LXMRouter  // the sender: holds messages, initiates the sync
   let routerB: LXMRouter  // the receiver: a real propagation node
@@ -223,11 +224,12 @@ final class PeerOutboundSyncNetwork {
 
 /// A synchronous loopback pair. `send` delivers on the caller's thread, which is what lets a whole
 /// sync complete inside `Link.initiate`—see the note on `PeerOutboundSyncNetwork`.
-final class PeerSyncLoopInterface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+final class PeerSyncLoopInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: PeerSyncLoopInterface?
 
   /// Every packet this interface was asked to send, for tests that assert a path request went out.
@@ -244,7 +246,7 @@ final class PeerSyncLoopInterface: Interface {
   /// holding a sync at a *chosen* stage means the drop decision has to be per-packet—for example,
   /// "let the link proof through, drop the request responses" parks the far side's client at
   /// `.requestSent` (`swift_devel/bugs/020`'s mid-transfer closure point).
-  var dropOutbound: ((Packet) -> Bool)?
+  var dropOutbound: (@Sendable (Packet) -> Bool)?
 
   init(name: String) { self.name = name }
   func start() throws { isOnline = true }

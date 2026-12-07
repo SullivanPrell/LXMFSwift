@@ -148,7 +148,10 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
 
   // MARK: - 7.2—the inventory and the source must agree in both directions
 
-  /// Properties that are `public var` on an owner and deliberately **not** lock-guarded.
+  /// Properties that are `public var` on an owner and deliberately **not** guarded by the owner's
+  /// lock.
+  ///
+  /// Most settings keep their value in `@Locked` storage of their own.
   ///
   /// Without this, a lock-guarded property that nobody adds to the inventory is invisible to
   /// 7.1: the guard only looks at names it is given. Every `public var` therefore has to be

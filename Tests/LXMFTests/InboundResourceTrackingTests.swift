@@ -211,14 +211,14 @@ final class InboundResourceTrackingTests: XCTestCase {
 
     let cancelled = expectation(description: "cancel resolved at start time")
     let routerHook = bLink.onResourceStarted
-    var cancelResult = false
-    var observedHash = Data()
+    let cancelResult = Locked(wrappedValue: false)
+    let observedHash = Locked(wrappedValue: Data())
     bLink.onResourceStarted = { transfer in
       routerHook?(transfer)
       // The transfer is registered and still running at this point, so a
       // lookup by its own hash must find and cancel it.
-      observedHash = transfer.resourceHash
-      cancelResult = router.cancelInbound(resourceHash: observedHash)
+      observedHash.wrappedValue = transfer.resourceHash
+      cancelResult.wrappedValue = router.cancelInbound(resourceHash: observedHash.wrappedValue)
       cancelled.fulfill()
     }
 
@@ -227,10 +227,10 @@ final class InboundResourceTrackingTests: XCTestCase {
     wait(for: [cancelled], timeout: 5.0)
 
     XCTAssertEqual(
-      observedHash.count, 32,
+      observedHash.wrappedValue.count, 32,
       "resource hash was not populated when the transfer was registered")
     XCTAssertTrue(
-      cancelResult,
+      cancelResult.wrappedValue,
       "cancelInbound could not find a transfer by the hash it was filed under")
   }
 
@@ -254,7 +254,7 @@ final class InboundResourceTrackingTests: XCTestCase {
 
   private func establishLoopbackLinks(
     configure: ((Transport, Identity) throws -> (LXMRouter, Destination))? = nil,
-    requestHandler: ((Data?) -> Data?)? = nil
+    requestHandler: (@Sendable (Data?) -> Data?)? = nil
   ) throws -> (Transport, Transport, Link, Link) {
     let aT = Transport.unenforced()
     let bT = Transport.unenforced()
@@ -309,11 +309,12 @@ final class InboundResourceTrackingTests: XCTestCase {
 
 // MARK: - Loopback interface
 
-private final class TrackingLoopIface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class TrackingLoopIface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: TrackingLoopIface?
 
   init(name: String) { self.name = name }

@@ -202,12 +202,12 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
     // ingest_lxm_uri → lxmf_propagation → lxmf_delivery (`LXMRouter.py:2552`, `:2506`).
     router.ignoreDestination(destinationHash: src.hash)
 
-    var delivered: LXMessage? = nil
-    router.onMessageReceived = { delivered = $0 }
+    let delivered = Locked<LXMessage?>(wrappedValue: nil)
+    router.onMessageReceived = { delivered.wrappedValue = $0 }
     try router.ingestLXMURI(uri)
 
     XCTAssertNil(
-      delivered,
+      delivered.wrappedValue,
       "a paper message from an ignored sender must not be delivered — ingestLXMURI bypasses the ignore list"
     )
   }
@@ -226,13 +226,13 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
     try msg.pack()
     let uri = try msg.asURI()
 
-    var deliveries = 0
-    router.onMessageReceived = { _ in deliveries += 1 }
+    let deliveries = Locked(wrappedValue: 0)
+    router.onMessageReceived = { _ in deliveries.wrappedValue += 1 }
     try router.ingestLXMURI(uri)
     try? router.ingestLXMURI(uri)
 
     XCTAssertEqual(
-      deliveries, 1,
+      deliveries.wrappedValue, 1,
       "re-scanning the same paper message must be suppressed as a duplicate")
   }
 }

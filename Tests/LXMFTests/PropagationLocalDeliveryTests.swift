@@ -56,23 +56,23 @@ final class PropagationLocalDeliveryTests: XCTestCase {
     try router.register(identity: identity, transport: transport)
     try router.enablePropagation(storagePath: tempDir)
 
-    var received: [String] = []
-    router.onMessageReceived = { received.append($0.contentAsString ?? "") }
+    let received = Locked<[String]>(wrappedValue: [])
+    router.onMessageReceived = { received.wrappedValue.append($0.contentAsString ?? "") }
 
     let local = try propagatedBytes(to: identity, content: "for the operator")
     let stamp = Data(repeating: 0x11, count: LXStamper.stampSize)
     XCTAssertNil(router.ingestPropagatedLXM(lxmfData: local, stampValue: 8, stamp: stamp))
-    XCTAssertEqual(received, ["for the operator"])
+    XCTAssertEqual(received.wrappedValue, ["for the operator"])
     XCTAssertTrue(router.propagationEntries.isEmpty, "a locally delivered message isn't stored")
     XCTAssertTrue(router.peerDistributionQueue.isEmpty, "nor offered to peers")
 
     // Uploaded again, it is a duplicate.
     XCTAssertNil(router.ingestPropagatedLXM(lxmfData: local, stampValue: 8, stamp: stamp))
-    XCTAssertEqual(received.count, 1)
+    XCTAssertEqual(received.wrappedValue.count, 1)
 
     // Reference cell: a message for someone else is stored.
     let other = try propagatedBytes(to: Identity(), content: "for a client")
     XCTAssertNotNil(router.ingestPropagatedLXM(lxmfData: other, stampValue: 8, stamp: stamp))
-    XCTAssertEqual(received.count, 1)
+    XCTAssertEqual(received.wrappedValue.count, 1)
   }
 }

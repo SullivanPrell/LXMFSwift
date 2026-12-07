@@ -95,8 +95,8 @@ final class OutboundRetryParityTests: XCTestCase {
   func testOpportunisticMessageGetsSixAttemptsBeforeFailing() throws {
     let net = try SingleNode()
     let msg = try net.enqueueMessage(method: .opportunistic)
-    var failedCallbackFired = false
-    msg.onFailed = { _ in failedCallbackFired = true }
+    let failedCallbackFired = Locked(wrappedValue: false)
+    msg.onFailed = { _ in failedCallbackFired.wrappedValue = true }
 
     var passes = 0
     while msg.state != .failed && passes < 20 {
@@ -112,7 +112,7 @@ final class OutboundRetryParityTests: XCTestCase {
       msg.deliveryAttempts, 6,
       "the <= gate (LXMRouter.py:2806) allows MAX_DELIVERY_ATTEMPTS + 1 = 6 attempts")
     XCTAssertTrue(
-      failedCallbackFired,
+      failedCallbackFired.wrappedValue,
       "fail_message fires the failed callback (LXMRouter.py:2646)")
     XCTAssertFalse(
       net.router.pendingOutbound.contains { $0 === msg },
@@ -125,8 +125,8 @@ final class OutboundRetryParityTests: XCTestCase {
   func testDirectMessageFailsOnItsFifthAttempt() throws {
     let net = try SingleNode()
     let msg = try net.enqueueMessage(method: .direct)
-    var failedCallbackFired = false
-    msg.onFailed = { _ in failedCallbackFired = true }
+    let failedCallbackFired = Locked(wrappedValue: false)
+    msg.onFailed = { _ in failedCallbackFired.wrappedValue = true }
 
     var passes = 0
     while msg.state != .failed && passes < 20 {
@@ -139,7 +139,7 @@ final class OutboundRetryParityTests: XCTestCase {
     XCTAssertEqual(
       msg.deliveryAttempts, 5,
       "the attempt is counted, then checked with < (LXMRouter.py:2911-2915)")
-    XCTAssertTrue(failedCallbackFired)
+    XCTAssertTrue(failedCallbackFired.wrappedValue)
     XCTAssertFalse(
       net.router.pendingOutbound.contains { $0 === msg },
       "fail_message removes the message from pending_outbound (LXMRouter.py:2644)")
@@ -231,7 +231,8 @@ final class OutboundRetryParityTests: XCTestCase {
 /// One router on one transport with a recording interface and a destination that is
 /// deliberately unknown: no announce is ever processed, so `recall` fails and no path
 /// exists—the exact situation the pathless retry ladder exists for.
-final class SingleNode {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+final class SingleNode: @unchecked Sendable {
   let transport = Transport.unstamped()
   let iface = PeerSyncLoopInterface(name: "recording")
   let router: LXMRouter

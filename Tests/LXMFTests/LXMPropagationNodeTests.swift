@@ -1001,12 +1001,12 @@ final class LXMPropagationNodeTests: XCTestCase {
 
     // Client sends the initial message-list request: [nil, nil]
     let responseExp = expectation(description: "list response received")
-    var responseData: Data?
+    let responseData = Locked<Data?>(wrappedValue: nil)
     let receipt = try clientLink.request(
       path: LXMPeer.messageGetPath,
       nativeValue: MsgPack.Value.array([.nil, .nil]),
       responseCallback: { data, _ in
-        responseData = data
+        responseData.wrappedValue = data
         responseExp.fulfill()
       }
     )
@@ -1014,7 +1014,7 @@ final class LXMPropagationNodeTests: XCTestCase {
     wait(for: [responseExp], timeout: 2.0)
 
     // Response must be a native array of transient IDs (not bytes-wrapped).
-    let decoded = try XCTUnwrap(responseData.flatMap { try? MsgPack.decode($0) })
+    let decoded = try XCTUnwrap(responseData.wrappedValue.flatMap { try? MsgPack.decode($0) })
     guard case .array(let ids) = decoded else {
       XCTFail("Response must be an array of transient IDs, got \(decoded)")
       return
@@ -1101,11 +1101,12 @@ final class LXMPropagationNodeTests: XCTestCase {
 
 // MARK: - Local interface helper for server-side tests
 
-private final class LoopIface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class LoopIface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: LoopIface?
   init(name: String) { self.name = name }
   func send(_ packet: Packet) throws {
