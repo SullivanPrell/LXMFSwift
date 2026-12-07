@@ -169,13 +169,13 @@ struct DeliveryAttemptSchedulingTests {
     let pair = try AnnouncedPair()
     pair.transportA.restore(ratchet: Data([1, 2, 3]), forDestination: pair.destination.hash)
     let message = try pair.message(method: .opportunistic)
-    var failed = false
-    message.onFailed = { _ in failed = true }
+    let failed = Locked(wrappedValue: false)
+    message.onFailed = { _ in failed.wrappedValue = true }
 
     pair.router.processOutbound()
 
     #expect(message.state == .failed)
-    #expect(failed)
+    #expect(failed.wrappedValue)
     #expect(!pair.router.pendingOutbound.contains { $0 === message })
   }
 
@@ -293,7 +293,8 @@ struct DeliveryAttemptSchedulingTests {
 
 /// A router on transport A, and a delivery destination on transport B that A has learned from
 /// an announce, so A holds a path to it and can recall its identity.
-final class AnnouncedPair {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+final class AnnouncedPair: @unchecked Sendable {
   let transportA = Transport.unstamped()
   let transportB = Transport.unstamped()
   let ifaceA = PeerSyncLoopInterface(name: "a")

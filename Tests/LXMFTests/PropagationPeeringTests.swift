@@ -396,11 +396,12 @@ final class PropagationPeeringTests: XCTestCase {
 
 // MARK: - Loopback interface
 
-private final class PeeringLoopInterface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class PeeringLoopInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: PeeringLoopInterface?
 
   init(name: String) { self.name = name }

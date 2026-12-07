@@ -49,10 +49,11 @@ final class InboundDestinationGateTests: XCTestCase {
     let msg = LXMessage(destination: elsewhere, source: src, content: "no stamp")
     try msg.pack()
 
-    var delivered = false
-    router.onMessageReceived = { _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    router.onMessageReceived = { _ in delivered.wrappedValue = true }
     XCTAssertFalse(router.finalizeInboundDelivery(msg))
-    XCTAssertFalse(delivered, "a message for an unhosted destination must not reach the app")
+    XCTAssertFalse(
+      delivered.wrappedValue, "a message for an unhosted destination must not reach the app")
 
     // Reference cell: the same unstamped message to the hosted destination is dropped by the
     // stamp check, and with enforcement off it is delivered, so the gate above is what
@@ -69,10 +70,10 @@ final class InboundDestinationGateTests: XCTestCase {
   func testConcurrentCopiesOfOneMessageAreDeliveredOnce() throws {
     let (router, src, dst) = try makeRouter()
     let lock = NSLock()
-    var count = 0
+    let count = Locked(wrappedValue: 0)
     router.onMessageReceived = { _ in
       lock.lock()
-      count += 1
+      count.wrappedValue += 1
       lock.unlock()
     }
     for round in 0..<50 {
@@ -82,6 +83,6 @@ final class InboundDestinationGateTests: XCTestCase {
         router.finalizeInboundDelivery(msg)
       }
     }
-    XCTAssertEqual(count, 50)
+    XCTAssertEqual(count.wrappedValue, 50)
   }
 }

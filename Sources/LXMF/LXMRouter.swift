@@ -14,7 +14,7 @@ import ReticulumSwift
 // MARK: - LXMRouterError
 
 /// Failures raised by router operations.
-public enum LXMRouterError: Error, Equatable {
+public enum LXMRouterError: Error, Equatable, Sendable {
   /// Thrown when attempting to send a propagated message without a configured propagation node.
   /// Mirrors Python `IOError("Attempt to send propagated message with no outbound propagation node configured")`.
   case noPropagationNode
@@ -25,7 +25,7 @@ public enum LXMRouterError: Error, Equatable {
 /// State machine for inbound propagation node sync.
 ///
 /// Mirrors Python `LXMRouter.PR_*` constants.
-public enum PropagationTransferState: Equatable {
+public enum PropagationTransferState: Equatable, Sendable {
   /// No sync in progress.
   case idle
   /// Path request sent; waiting for a path to the propagation node.
@@ -56,7 +56,9 @@ public enum PropagationTransferState: Equatable {
 ///   * Direct—establish an RNS Link and deliver as a packet (small
 ///                     messages) or Resource (large messages).
 ///
-public final class LXMRouter {
+/// `@unchecked Sendable`: link, resource and announce callbacks reach it from ReticulumSwift's
+/// threads. Its tables are read and written under `lock`, and its settings are `@Locked`.
+public final class LXMRouter: @unchecked Sendable {
 
   // MARK: - Constants
 
@@ -164,7 +166,7 @@ public final class LXMRouter {
   private let lock = NSLock()
 
   /// The local LXMF identity (set by the first `register(identity:transport:)` call).
-  public private(set) var identity: Identity? = nil
+  @Locked public private(set) var identity: Identity? = nil
 
   /// Registered inbound delivery destinations, keyed by their hash.
   private(set) var deliveryDestinations: [Data: Destination] = [:]
@@ -196,9 +198,9 @@ public final class LXMRouter {
   private let slowPathLock = NSLock()
 
   /// The time `slowPath(_:)` stamps its cache with, which tests replace.
-  var clock: () -> TimeInterval = { Date().timeIntervalSince1970 }
+  @Locked var clock: @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }
   /// Draws a retry's jitter, which tests replace.
-  var uniform: (ClosedRange<Double>) -> Double = { Double.random(in: $0) }
+  @Locked var uniform: @Sendable (ClosedRange<Double>) -> Double = { Double.random(in: $0) }
 
   /// Messages awaiting delivery.
   ///
@@ -237,7 +239,7 @@ public final class LXMRouter {
   private let outboundProcessingLock = NSLock()
 
   /// Delivered or failed messages available for the caller.
-  public var onMessageReceived: ((LXMessage) -> Void)?
+  @Locked public var onMessageReceived: (@Sendable (LXMessage) -> Void)?
 
   /// Hash of the propagation node to use for outbound propagated delivery.
   ///
@@ -367,12 +369,12 @@ public final class LXMRouter {
   ///
   /// Mirrors Python's `LXMRouter.delivery_per_transfer_limit`, default `DELIVERY_LIMIT`
   /// (`LXMRouter.py:73`).
-  public var deliveryPerTransferLimit: Int? = 1000
+  @Locked public var deliveryPerTransferLimit: Int? = 1000
 
   /// Whether to keep messages on the propagation node after confirming receipt.
   ///
   /// Mirrors Python's `LXMRouter.retain_synced_on_node`.
-  public var retainSyncedOnNode: Bool = false
+  @Locked public var retainSyncedOnNode: Bool = false
 
   /// Propagation node awaiting a path, before sync is re-attempted.
   ///
@@ -509,17 +511,17 @@ public final class LXMRouter {
   /// Destinations that should receive priority delivery.
   ///
   /// Mirrors Python's `LXMRouter.prioritised_list`.
-  private var prioritisedList: [Data] = []
+  @Locked private var prioritisedList: [Data] = []
 
   /// Whether stamp enforcement is enabled for inbound messages.
   ///
   /// Mirrors Python's `LXMRouter.enforce_stamps` flag.
-  private var stampsEnforced: Bool = false
+  @Locked private var stampsEnforced: Bool = false
 
   /// Destinations whose inbound messages should be silently ignored.
   ///
   /// Mirrors Python's `LXMRouter.ignored_list`.
-  private var ignoredList: [Data] = []
+  @Locked private var ignoredList: [Data] = []
 
   // MARK: - Delivery destination display names
 
@@ -567,21 +569,21 @@ public final class LXMRouter {
   /// This propagation node's name, announced under `pnMetaName` when set and not empty.
   ///
   /// Python: `LXMRouter.name`, from lxmd's `node_name` (`LXMRouter.py:129`).
-  public var name: String?
+  @Locked public var name: String?
 
   /// Whether this router is currently acting as a propagation node.
   ///
   /// Python: `LXMRouter.propagation_node`.
-  public private(set) var isPropagationNode: Bool = false
+  @Locked public private(set) var isPropagationNode: Bool = false
 
   /// Time when propagation was enabled.
-  public private(set) var propagationNodeStartTime: TimeInterval? = nil
+  @Locked public private(set) var propagationNodeStartTime: TimeInterval? = nil
 
   /// The local LXMF propagation destination (lxmf.propagation, direction IN).
   ///
   /// Created once on the first `register(identity:transport:)` call, mirroring
   /// Python's `__init__`: `self.propagation_destination = RNS.Destination(self.identity, IN, SINGLE, APP_NAME, "propagation")`.
-  public private(set) var propagationDestination: Destination? = nil
+  @Locked public private(set) var propagationDestination: Destination? = nil
 
   /// All stored messages, keyed by transient ID.
   ///
@@ -626,7 +628,7 @@ public final class LXMRouter {
   ///
   /// When true, register() calls enforceRatchets() on the delivery destination
   /// after enabling ratchets. Mirrors Python `LXMRouter.__init__(enforce_ratchets=False)`.
-  public var enforceRatchets: Bool = false
+  @Locked public var enforceRatchets: Bool = false
 
   /// Root storage path for LXMF data (storagepath/lxmf).
   ///
@@ -639,22 +641,22 @@ public final class LXMRouter {
   }
 
   /// Path to the message store directory (storagePath/messagestore).
-  public var messagePath: String? = nil
+  @Locked public var messagePath: String? = nil
 
   /// Maximum total bytes for the message store. nil = unlimited.
   ///
   /// Python: `LXMRouter.message_storage_limit`.
-  public var messageStorageLimit: Int? = nil
+  @Locked public var messageStorageLimit: Int? = nil
 
   /// Largest message this node announces it accepts, in KB.
   ///
   /// Python: `PROPAGATION_LIMIT` (`LXMRouter.py:68`).
-  public var propagationPerTransferLimit: Int? = 256
+  @Locked public var propagationPerTransferLimit: Int? = 256
 
   /// Largest inbound propagation resource accepted, in KB (`nil` for no limit).
   ///
   /// Python: `SYNC_LIMIT` (`LXMRouter.py:72`).
-  public var propagationPerSyncLimit: Int? = 10240
+  @Locked public var propagationPerSyncLimit: Int? = 10240
 
   /// Minimum proof-of-work stamp cost required for messages accepted by this node.
   ///
@@ -663,12 +665,12 @@ public final class LXMRouter {
   /// assignment alone. A node cheaper to flood than the network assumes any node is undermines
   /// every other node's spam control, not just its own, so the configured value is clamped;
   /// a caller that reaches past the initialiser has, as in Python, taken responsibility.
-  public var propagationStampCost: Double = LXMRouter.defaultPropagationStampCost
+  @Locked public var propagationStampCost: Double = LXMRouter.defaultPropagationStampCost
 
   /// Flexibility (±) on the stamp cost requirement.
   ///
   /// Python: `LXMRouter.PROPAGATION_COST_FLEX = 3` (`:53`).
-  public var propagationStampCostFlexibility: Double =
+  @Locked public var propagationStampCostFlexibility: Double =
     LXMRouter.defaultPropagationStampCostFlexibility
 
   /// PoW cost for peering with this node.
@@ -676,17 +678,17 @@ public final class LXMRouter {
   /// **Not zero.** Python's `peering_key_ready` opens with `if not self.peering_cost: return
   /// False` (`LXMPeer.py:228`), so a node advertising 0 is one no Python peer can ever finish
   /// peering with—it postpones every sync pass, silently, with no error on either side.
-  public var peeringCost: Double = LXMRouter.defaultPeeringCost
+  @Locked public var peeringCost: Double = LXMRouter.defaultPeeringCost
 
   /// How long this node refuses a remote that sent messages with invalid stamps.
   ///
   /// Python: `LXMRouter.pn_stamp_throttle` (LXMF 1.3.0 `:146`), applied at `:2790`.
-  public var pnStampThrottle: TimeInterval = LXMRouter.pnStampThrottle
+  @Locked public var pnStampThrottle: TimeInterval = LXMRouter.pnStampThrottle
 
   /// Whether to peer automatically with propagation nodes discovered through incoming syncs.
   ///
   /// Python: `LXMRouter.AUTOPEER = True` (`LXMRouter.py:44`), consulted at `:2365`.
-  public var autopeer: Bool = LXMRouter.defaultAutopeer
+  @Locked public var autopeer: Bool = LXMRouter.defaultAutopeer
 
   /// The greatest number of peers this node holds.
   ///
@@ -701,7 +703,7 @@ public final class LXMRouter {
   /// The highest peering cost this node is willing to pay to peer with a remote.
   ///
   /// Python: `LXMRouter.max_peering_cost` (`:150`), applied at `:2005`.
-  public var maxPeeringCost: Double = LXMRouter.defaultMaxPeeringCost
+  @Locked public var maxPeeringCost: Double = LXMRouter.defaultMaxPeeringCost
 
   /// Propagation destinations this node is always peered with, by destination hash.
   ///
@@ -719,14 +721,14 @@ public final class LXMRouter {
   /// merely waiting ones alongside them.
   ///
   /// Python: `LXMRouter.prioritise_rotating_unreachable_peers` (`:167`), consumed at `:2104`.
-  public var prioritiseRotatingUnreachablePeers: Bool = false
+  @Locked public var prioritiseRotatingUnreachablePeers: Bool = false
 
   /// The furthest, in hops, a node may be and still be peered with automatically.
   ///
   /// Python: `LXMRouter.AUTOPEER_MAXDEPTH = 4` (`:45`). Note that `lxmd`'s example configuration
   /// suggests 6 (`Utilities/lxmd.py:995`)—that is the daemon's suggestion to an operator, not
   /// the router's default, and the port keeps both as the reference has them.
-  public var autopeerMaxdepth: Int = LXMRouter.defaultAutopeerMaxdepth
+  @Locked public var autopeerMaxdepth: Int = LXMRouter.defaultAutopeerMaxdepth
 
   /// Remotes whose offers are refused until the recorded time, keyed by propagation destination
   /// hash.
@@ -758,7 +760,7 @@ public final class LXMRouter {
   /// How far an accepted sync offer has got.
   ///
   /// Python: `OFFER_ACCEPTED`, `OFFER_TRANSFERRING`, `OFFER_VALIDATING` (`LXMRouter.py:96-98`).
-  enum OfferState: Int, Comparable {
+  enum OfferState: Int, Comparable, Sendable {
     case accepted = 1
     case transferring, validating
     static func < (a: OfferState, b: OfferState) -> Bool { a.rawValue < b.rawValue }
@@ -774,15 +776,15 @@ public final class LXMRouter {
   ///
   /// Python: `propagation_sequential_validation`, default `SEQUENTIAL_VALIDATION`
   /// (`LXMRouter.py:69`, `:2611`).
-  public var propagationSequentialValidation = true
+  @Locked public var propagationSequentialValidation = true
   /// Hold static peers to sequential validation too.
   ///
   /// Python: `STATIC_SEQUENTIAL` (`:70`).
-  public var propagationStaticPeerSequential = false
+  @Locked public var propagationStaticPeerSequential = false
   /// Postpone a sync offer while this many sync resources are arriving.
   ///
   /// `nil` or 0 sets no limit. Python: `MAX_INBOUND_SYNCS` (`:71`, `:2616`).
-  public var propagationMaxInboundSyncs: Int? = 3
+  @Locked public var propagationMaxInboundSyncs: Int? = 3
 
   /// Queue of transient IDs waiting to be distributed to peers.
   ///
@@ -835,7 +837,7 @@ public final class LXMRouter {
   private var propagationNodeAnnounceHandler: PropagationNodeAnnounceHandler?
 
   /// Periodic job timer—mirrors Python's `LXMRouter.jobloop()` / `PROCESSING_INTERVAL = 4`.
-  private var jobTimer: DispatchSourceTimer?
+  @Locked private var jobTimer: DispatchSourceTimer?
 
   /// How many job ticks between reaps of `incomingDeliveryResources`.
   ///
@@ -3406,7 +3408,7 @@ public final class LXMRouter {
     //
     // Without it `staticPeers` was a set the sync path filtered against and nothing ever put
     // a peer into—an operator could configure a peering that silently never happened.
-    for staticPeer in unsafeStaticPeers {
+    for staticPeer in lock.withLock({ unsafeStaticPeers }) {
       // `addPeer` returns the existing entry when there is one, which is what supplies
       // Python's `if not static_peer in self.peers` (`:635`)—a peer restored from disk
       // keeps its terms and sync history rather than being replaced with a blank one.
@@ -3423,6 +3425,7 @@ public final class LXMRouter {
       var dict: [String: MsgPack.Value] = [:]
       for (k, v) in statsPairs { if case .string(let s) = k { dict[s] = v } }
       func statsInt(_ key: String) -> Int? { dict[key]?.asInt }
+      lock.lock()
       if let v = statsInt("client_propagation_messages_received") {
         unsafeClientPropagationMessagesReceived = v
       }
@@ -3435,6 +3438,7 @@ public final class LXMRouter {
       if let v = statsInt("unpeered_propagation_rx_bytes") {
         unsafeUnpeeredPropagationRxBytes = v
       }
+      lock.unlock()
     }
 
     isPropagationNode = true
@@ -3483,7 +3487,7 @@ public final class LXMRouter {
       link.resourceStrategy = .acceptApp
       // Read when the resource is advertised: the sender may close the link once its transfer
       // completes, before the conclusion is handled here, and closing evicts the key's record.
-      var keyPresented = false
+      let keyPresented = LockedFlag(false)
       link.onResourceAdvertised = { [weak self] resource, advertisedLink -> Bool in
         guard let self else { return false }
         if let limit = self.propagationPerSyncLimit, Int(resource.dataSize) > limit * 1000 {
@@ -3495,13 +3499,13 @@ public final class LXMRouter {
         if self.unsafeAcceptedOfferLinks[key] != nil {
           self.unsafeAcceptedOfferLinks[key] = .transferring
         }
-        keyPresented = self.unsafeValidatedPeerLinks[key] == true
+        keyPresented.value = self.unsafeValidatedPeerLinks[key] == true
         self.lock.unlock()
         return true
       }
       link.onResourceConcluded = { [weak self] data, _, concludingLink in
         self?.handleInboundPropagationResource(
-          data, on: concludingLink, keyPresented: keyPresented)
+          data, on: concludingLink, keyPresented: keyPresented.value)
       }
       // Evict this link's PN-link bookkeeping when it closes (growth fix:
       // validatedPeerLinks was inserted on every offer request but never
@@ -4398,7 +4402,7 @@ public final class LXMRouter {
   /// "which routines run, and how often" is a value a test can compare against the reference
   /// (`LXMRouter.py:880-911`)—a missing routine is then a failing assertion rather than an
   /// absence nobody can see, which is how `swift_devel/bugs/019` survived.
-  public struct Job {
+  public struct Job: Sendable {
     /// The routine's name, matching the Swift method it dispatches.
     public let name: String
     /// How many ticks apart it runs.
@@ -4419,12 +4423,12 @@ public final class LXMRouter {
     /// declare itself. A divergence with a recorded reason is a decision; one without is a
     /// mistake nobody has noticed yet.
     public let additionReason: String?
-    let run: (LXMRouter) -> Void
+    let run: @Sendable (LXMRouter) -> Void
 
     init(
       _ name: String, every interval: Int, propagationNodeOnly: Bool = false,
       pending pendingReason: String? = nil, addedBecause additionReason: String? = nil,
-      run: @escaping (LXMRouter) -> Void = { _ in }
+      run: @escaping @Sendable (LXMRouter) -> Void = { _ in }
     ) {
       self.name = name
       self.interval = interval

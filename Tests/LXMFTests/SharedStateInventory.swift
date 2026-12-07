@@ -282,7 +282,7 @@ extension SharedStateInventory {
     lines.indices.filter {
       stripComment(lines[$0]).range(
         of:
-          #"^\s*(public |internal |private |fileprivate )?(private\(set\) |internal\(set\) )?var \#(spellings(name))\b"#,
+          #"^\s*(@Locked )?(public |internal |private |fileprivate )?(private\(set\) |internal\(set\) )?var \#(spellings(name))\b"#,
         options: .regularExpression) != nil
     }.map { $0 + 1 }
   }

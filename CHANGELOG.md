@@ -5,6 +5,19 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Every target builds in the Swift 6 language mode.
+- `LXMRouter.onMessageReceived` and `LXMessage.onDelivery`, `onFailed` and `onStateChange` are
+  `@Sendable`: the router calls them from link and resource threads. A Swift 6 caller that
+  updates UI state from them hops to the main actor.
+- `LXMRouter`, `LXMPeer` and `LXMessage` are `Sendable`. The router settings an app changes
+  while it runs, and `LXMessage`'s stored properties, are read and written under a lock.
+  `LXMPeer`'s sync link is too. Before, a setting changed while the router ran, or a message
+  field the router set from a link thread, was a data race.
+- `enablePropagation()` loads the saved node statistics under the router's lock.
+- The value types are `Sendable`.
+
 ## [1.18.0]—iOS 18 and macOS 15 floor, ReticulumSwift 1.34.1
 
 LXMFSwift requires ReticulumSwift 1.34.1, which moves to the same floor and makes its callback

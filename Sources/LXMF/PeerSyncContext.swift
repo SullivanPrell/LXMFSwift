@@ -31,7 +31,7 @@ import ReticulumSwift
 ///
 /// Mirrors the state Python's `LXMPeer` holds directly: `self.identity` / `self.destination`
 /// (`LXMPeer.py:220-225`), `self.router.*` and the file reads at `:459-464`.
-struct PeerSyncContext {
+struct PeerSyncContext: Sendable {
 
   /// This node's identity—the *sender* half of the peering material, and what the sync link
   /// identifies as (`LXMPeer.py:535`).
@@ -52,36 +52,36 @@ struct PeerSyncContext {
   /// Requests a path to a destination through the router's debounce.
   ///
   /// Python: `self.router.request_path(self.destination_hash)` (`LXMPeer.py:297`).
-  let requestPath: (Data) -> Void
+  let requestPath: @Sendable (Data) -> Void
 
   /// Injected so a test can pin a timestamp without stubbing the clock globally.
-  let now: () -> TimeInterval
+  let now: @Sendable () -> TimeInterval
 
   /// The stored message file for a transient ID, read verbatim off disk—LXMF bytes with the
   /// 32-byte propagation stamp still attached, because the receiver splits it back off to
   /// validate it. `nil` when the file has vanished, which Python skips silently (`:459-464`).
-  let messageBytes: (Data) -> Data?
+  let messageBytes: @Sendable (Data) -> Data?
 
   /// Whether the message store still holds this transient ID.
   ///
   /// Python indexes
   /// `propagation_entries[transient_id]` directly (`:438`, `:451`) and raises if it does not.
-  let entryExists: (Data) -> Bool
+  let entryExists: @Sendable (Data) -> Bool
 
   /// The offer ordering key—`priorityWeight * ageWeight * size` (`LXMRouter.py:1056-1067`).
-  let weight: (Data) -> Double
+  let weight: @Sendable (Data) -> Double
 
   /// Stored size in bytes, for the per-message and per-sync transfer limits.
-  let size: (Data) -> Int
+  let size: @Sendable (Data) -> Int
 
   /// The message's propagation stamp value, against which the peer's minimum accepted cost is
   /// tested before it is offered at all.
-  let stampValue: (Data) -> Double
+  let stampValue: @Sendable (Data) -> Double
 
   /// Break the peering.
   ///
   /// Called when the peer answers `ERROR_NO_ACCESS` (`LXMPeer.py:416-419`).
-  let unpeer: (Data) -> Void
+  let unpeer: @Sendable (Data) -> Void
 
   /// How long to postpone after `ERROR_THROTTLED`—the router's `PN_STAMP_THROTTLE`.
   let throttleWait: TimeInterval

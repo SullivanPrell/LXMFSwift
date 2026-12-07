@@ -49,13 +49,13 @@ final class LXMFInboundEnforcementTests: XCTestCase {
     let (router, src, dst, _, _) = try makePair()
     let msg = try makeInbound(src: src, dst: dst, content: "dup test")
 
-    var count = 0
-    router.onMessageReceived = { _ in count += 1 }
+    let count = Locked(wrappedValue: 0)
+    router.onMessageReceived = { _ in count.wrappedValue += 1 }
 
     XCTAssertTrue(router.finalizeInboundDelivery(msg))
     XCTAssertFalse(
       router.finalizeInboundDelivery(msg), "second delivery of same hash must be suppressed")
-    XCTAssertEqual(count, 1)
+    XCTAssertEqual(count.wrappedValue, 1)
   }
 
   // MARK: - Ignore list
@@ -65,11 +65,11 @@ final class LXMFInboundEnforcementTests: XCTestCase {
     let msg = try makeInbound(src: src, dst: dst, content: "from ignored")
 
     router.ignoreDestination(destinationHash: src.hash)
-    var delivered = false
-    router.onMessageReceived = { _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    router.onMessageReceived = { _ in delivered.wrappedValue = true }
 
     XCTAssertFalse(router.finalizeInboundDelivery(msg))
-    XCTAssertFalse(delivered)
+    XCTAssertFalse(delivered.wrappedValue)
   }
 
   // MARK: - Ticket ingest
@@ -120,11 +120,11 @@ final class LXMFInboundEnforcementTests: XCTestCase {
     _ = router.setInboundStampCost(destinationHash: dst.hash, stampCost: 8)
     router.enforceStamps()
 
-    var delivered = false
-    router.onMessageReceived = { _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    router.onMessageReceived = { _ in delivered.wrappedValue = true }
     XCTAssertFalse(
       router.finalizeInboundDelivery(msg), "invalid stamp under enforcement must be dropped")
-    XCTAssertFalse(delivered)
+    XCTAssertFalse(delivered.wrappedValue)
   }
 
   func testInvalidStampAllowedWhenNotEnforced() throws {
@@ -134,10 +134,10 @@ final class LXMFInboundEnforcementTests: XCTestCase {
     _ = router.setInboundStampCost(destinationHash: dst.hash, stampCost: 8)
     router.ignoreStamps()  // enforcement disabled (default, set explicitly)
 
-    var delivered = false
-    router.onMessageReceived = { _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    router.onMessageReceived = { _ in delivered.wrappedValue = true }
     XCTAssertTrue(
       router.finalizeInboundDelivery(msg), "invalid stamp must pass when enforcement is off")
-    XCTAssertTrue(delivered)
+    XCTAssertTrue(delivered.wrappedValue)
   }
 }

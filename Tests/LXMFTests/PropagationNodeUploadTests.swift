@@ -176,12 +176,12 @@ final class PropagationNodeTests: XCTestCase {
     try net.announceBToA()
     let node = try XCTUnwrap(net.routerB.propagationDestination)
     let routerSetup = node.onLinkEstablished
-    var appFlags: [Bool] = []
+    let appFlags = Locked<[Bool]>(wrappedValue: [])
     node.onLinkEstablished = { link in
       routerSetup?(link)
       let accept = link.onResourceAdvertised
       link.onResourceAdvertised = { advertisement, advertisedLink in
-        appFlags.append(advertisement.appFlag)
+        appFlags.wrappedValue.append(advertisement.appFlag)
         return accept?(advertisement, advertisedLink) ?? false
       }
     }
@@ -200,9 +200,9 @@ final class PropagationNodeTests: XCTestCase {
       net.waitUntil("upload advertised", timeout: 10) {
         net.routerA.processDeferredStamps()
         _ = net.routerA.processOutbound()
-        return !appFlags.isEmpty
+        return !appFlags.wrappedValue.isEmpty
       }, "precondition: the upload must reach the node as a resource")
-    XCTAssertEqual(appFlags, [true])
+    XCTAssertEqual(appFlags.wrappedValue, [true])
   }
 
   /// A router sends a propagated message whose container fits `LINK_PACKET_MAX_CONTENT` as one
@@ -212,12 +212,12 @@ final class PropagationNodeTests: XCTestCase {
     try net.announceBToA()
     let node = try XCTUnwrap(net.routerB.propagationDestination)
     let routerSetup = node.onLinkEstablished
-    var resources = 0
+    let resources = Locked(wrappedValue: 0)
     node.onLinkEstablished = { link in
       routerSetup?(link)
       let accept = link.onResourceAdvertised
       link.onResourceAdvertised = { advertisement, advertisedLink in
-        resources += 1
+        resources.wrappedValue += 1
         return accept?(advertisement, advertisedLink) ?? false
       }
     }
@@ -238,7 +238,8 @@ final class PropagationNodeTests: XCTestCase {
         return message.state == .sent && message.progress == 1.0
       })
     XCTAssertEqual(message.representation, .packet)
-    XCTAssertEqual(resources, 0, "a short message must not be advertised as a resource")
+    XCTAssertEqual(
+      resources.wrappedValue, 0, "a short message must not be advertised as a resource")
     XCTAssertEqual(net.routerB.propagationEntries.count, 1)
   }
 }

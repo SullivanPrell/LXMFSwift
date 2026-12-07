@@ -16,7 +16,7 @@ import ReticulumSwift
 /// Mirrors Python's `LXStamper.py` (LXMF 1.3.2, `:9-27`), which wraps `RNS.Stamps`. Costs and
 /// values are fractional: a value is floored to the 1/256 grid, and a stamp is valid when its
 /// value reaches the cost.
-public enum LXStamper {
+public enum LXStamper: Sendable {
   /// Python: `WORKBLOCK_EXPAND_ROUNDS`, 0 since LXMF 1.3.2: stamps are over the bare material.
   public static let defaultExpandRounds: Int = 0
   /// Python: `WORKBLOCK_EXPAND_ROUNDS_PN`, 0 since LXMF 1.3.2.

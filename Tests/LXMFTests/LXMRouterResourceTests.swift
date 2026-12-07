@@ -66,32 +66,32 @@ final class LXMRouterResourceTests: XCTestCase {
     let packed = msg.packed!
 
     // Receiver: bind ResourceTransfer on B side, collect assembled payload.
-    var receivedData: Data?
+    let receivedData = Locked<Data?>(wrappedValue: nil)
     let receiveExp = expectation(description: "resource received on B")
     let receiver = ResourceTransfer(link: bLink)
     receiver.onPayloadReceived = { data, _ in
-      receivedData = data
+      receivedData.wrappedValue = data
       receiveExp.fulfill()
     }
     receiver.bindAsReceiver()
 
     // Sender: advertise resource from A side with FULL packed bytes.
-    var senderComplete = false
+    let senderComplete = Locked(wrappedValue: false)
     let sendExp = expectation(description: "sender completes")
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in
-      senderComplete = true
+      senderComplete.wrappedValue = true
       sendExp.fulfill()
     }
     try sender.send(payload: packed)
 
     wait(for: [receiveExp, sendExp], timeout: 3.0)
 
-    XCTAssertTrue(senderComplete)
-    XCTAssertNotNil(receivedData)
+    XCTAssertTrue(senderComplete.wrappedValue)
+    XCTAssertNotNil(receivedData.wrappedValue)
 
     // Resource data IS the full packed LXMessage bytes—decode directly.
-    let decoded = try LXMessage.unpack(receivedData!)
+    let decoded = try LXMessage.unpack(receivedData.wrappedValue!)
     XCTAssertEqual(decoded.contentAsString, bigContent)
     XCTAssertEqual(decoded.destinationHash, dst.hash)
     XCTAssertEqual(decoded.sourceHash, src.hash)
@@ -116,28 +116,28 @@ final class LXMRouterResourceTests: XCTestCase {
     XCTAssertEqual(msg.representation, .resource)
 
     // Receiver side: accept incoming resources on bLink.
-    var receivedPayload: Data?
+    let receivedPayload = Locked<Data?>(wrappedValue: nil)
     let receiveExp = expectation(description: "resource received on B")
     bLink.resourceStrategy = .acceptAll
     bLink.onResourceConcluded = { data, _, _ in
-      receivedPayload = data
+      receivedPayload.wrappedValue = data
       receiveExp.fulfill()
     }
 
     // Sender side: resource carries FULL packed bytes (mirrors what LXMRouter.sendOverLink does).
     let body = msg.packed!
     let sender = ResourceTransfer(link: aLink)
-    var delivered = false
+    let delivered = Locked(wrappedValue: false)
     let deliverExp = expectation(description: "sender delivered")
     sender.onComplete = { _ in
-      delivered = true
+      delivered.wrappedValue = true
       deliverExp.fulfill()
     }
     try sender.send(payload: body)
 
     wait(for: [receiveExp, deliverExp], timeout: 3.0)
-    XCTAssertTrue(delivered)
-    XCTAssertNotNil(receivedPayload)
+    XCTAssertTrue(delivered.wrappedValue)
+    XCTAssertNotNil(receivedPayload.wrappedValue)
     _ = (aLink, bLink)  // keep alive
   }
 
@@ -169,10 +169,10 @@ final class LXMRouterResourceTests: XCTestCase {
     // where the source never sends an announce over the wire).
     bTransport.restore(identity: srcId, forDestination: src.hash)
 
-    var receivedMsg: LXMessage?
+    let receivedMsg = Locked<LXMessage?>(wrappedValue: nil)
     let receiveExp = expectation(description: "small message received on link")
     receiverRouter.onMessageReceived = { msg in
-      receivedMsg = msg
+      receivedMsg.wrappedValue = msg
       receiveExp.fulfill()
     }
 
@@ -190,8 +190,8 @@ final class LXMRouterResourceTests: XCTestCase {
     try aLink.send(body)
 
     wait(for: [receiveExp], timeout: 1.0)
-    XCTAssertNotNil(receivedMsg)
-    XCTAssertEqual(receivedMsg?.contentAsString, smallContent)
+    XCTAssertNotNil(receivedMsg.wrappedValue)
+    XCTAssertEqual(receivedMsg.wrappedValue?.contentAsString, smallContent)
   }
 
   // MARK: - LXMRouter.send small message end-to-end (direct link packet)
@@ -216,10 +216,10 @@ final class LXMRouterResourceTests: XCTestCase {
     // Pre-load the sender's identity so signature validation completes immediately.
     bTransport.restore(identity: srcId, forDestination: src.hash)
 
-    var receivedMsg: LXMessage?
+    let receivedMsg = Locked<LXMessage?>(wrappedValue: nil)
     let receiveExp = expectation(description: "small message received by router")
     receiverRouter.onMessageReceived = { msg in
-      receivedMsg = msg
+      receivedMsg.wrappedValue = msg
       receiveExp.fulfill()
     }
 
@@ -249,19 +249,19 @@ final class LXMRouterResourceTests: XCTestCase {
     // `ProofGatedDeliveryTests`, which holds the proof back so the two events can be
     // separated and ordered against each other. Do not add delivery-timing assertions
     // here—a healthy link cannot express them.
-    var deliveredMsg: LXMessage?
+    let deliveredMsg = Locked<LXMessage?>(wrappedValue: nil)
     let deliverExp = expectation(description: "sender marks delivered")
     msg.onDelivery = { m in
-      deliveredMsg = m
+      deliveredMsg.wrappedValue = m
       deliverExp.fulfill()
     }
     try senderRouter.send(msg)
 
     wait(for: [receiveExp, deliverExp], timeout: 2.0)
-    XCTAssertNotNil(deliveredMsg)
-    XCTAssertNotNil(receivedMsg)
-    XCTAssertEqual(receivedMsg?.contentAsString, smallContent)
-    XCTAssertEqual(receivedMsg?.destinationHash, dst.hash)
+    XCTAssertNotNil(deliveredMsg.wrappedValue)
+    XCTAssertNotNil(receivedMsg.wrappedValue)
+    XCTAssertEqual(receivedMsg.wrappedValue?.contentAsString, smallContent)
+    XCTAssertEqual(receivedMsg.wrappedValue?.destinationHash, dst.hash)
     _ = (aLink, bLink)
   }
 
@@ -288,10 +288,10 @@ final class LXMRouterResourceTests: XCTestCase {
     // completes immediately (no deferred-announce wait needed in unit tests).
     bTransport.restore(identity: srcId, forDestination: src.hash)
 
-    var receivedMsg: LXMessage?
+    let receivedMsg = Locked<LXMessage?>(wrappedValue: nil)
     let receiveExp = expectation(description: "large message received by router")
     receiverRouter.onMessageReceived = { msg in
-      receivedMsg = msg
+      receivedMsg.wrappedValue = msg
       receiveExp.fulfill()
     }
 
@@ -310,18 +310,18 @@ final class LXMRouterResourceTests: XCTestCase {
     // Inject the established link into the sender router so it sends immediately.
     senderRouter.injectDirectLink(aLink, for: dst.hash)
 
-    var deliveredMsg: LXMessage?
+    let deliveredMsg = Locked<LXMessage?>(wrappedValue: nil)
     let deliverExp = expectation(description: "sender marks delivered")
     msg.onDelivery = { m in
-      deliveredMsg = m
+      deliveredMsg.wrappedValue = m
       deliverExp.fulfill()
     }
     try senderRouter.send(msg)
 
     wait(for: [receiveExp, deliverExp], timeout: 3.0)
-    XCTAssertNotNil(deliveredMsg)
-    XCTAssertNotNil(receivedMsg)
-    XCTAssertEqual(receivedMsg?.contentAsString, bigContent)
+    XCTAssertNotNil(deliveredMsg.wrappedValue)
+    XCTAssertNotNil(receivedMsg.wrappedValue)
+    XCTAssertEqual(receivedMsg.wrappedValue?.contentAsString, bigContent)
     _ = (aLink, bLink)
   }
 }
@@ -377,11 +377,12 @@ extension LXMRouterResourceTests {
 
 // MARK: - Loopback interface
 
-private final class LoopbackIface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class LoopbackIface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: LoopbackIface?
 
   init(name: String) { self.name = name }

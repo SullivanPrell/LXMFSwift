@@ -39,6 +39,5 @@ let package = Package(
             ]
         ),
     ],
-    // Swift 6 mode waits for OPS-12 Phase 2.
-    swiftLanguageModes: [.v5]
+    swiftLanguageModes: [.v6]
 )

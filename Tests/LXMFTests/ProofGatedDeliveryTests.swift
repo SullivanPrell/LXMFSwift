@@ -173,7 +173,7 @@ final class ProofGatedDeliveryTests: XCTestCase {
 /// The delivery callback runs on whichever thread resolved the proof; a captured `var Bool` read
 /// by the test thread is a data race even when the assertion's *answer* would be right
 /// (`swift_devel/bugs/056`).
-private final class Flag {
+private final class Flag: @unchecked Sendable {
   private let lock = NSLock()
   private var value = false
 
@@ -190,7 +190,7 @@ private final class Flag {
 }
 
 /// Thread-safe log of observed state transitions.
-private final class StateLog {
+private final class StateLog: @unchecked Sendable {
   private let lock = NSLock()
   private var states: [LXMessage.State] = []
 
@@ -218,7 +218,8 @@ private final class StateLog {
 ///
 /// Dropping and holding are what make this defect observable: every existing link test uses a
 /// perfect channel, where a message is always proved the instant it is sent.
-private final class LoopbackPair {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+private final class LoopbackPair: @unchecked Sendable {
   let senderTransport = Transport.unenforced()
   let receiverTransport = Transport.unenforced()
   let senderInterface = GatedInterface(name: "sender")
@@ -230,7 +231,7 @@ private final class LoopbackPair {
   let receiverRouter: LXMRouter
   let receiverDestinationHash: Data
 
-  var onReceive: ((LXMessage) -> Void)?
+  var onReceive: (@Sendable (LXMessage) -> Void)?
   /// The established sender-side link, so a test can assert on its status after a timeout.
   private(set) var link: Link?
 
@@ -263,8 +264,8 @@ private final class LoopbackPair {
   /// Bring up a link, hand it to the router, and send one small message over it.
   func sendMessage(
     content: String,
-    onDelivery: @escaping (LXMessage) -> Void = { _ in },
-    onStateChange: ((LXMessage) -> Void)? = nil
+    onDelivery: @escaping @Sendable (LXMessage) -> Void = { _ in },
+    onStateChange: (@Sendable (LXMessage) -> Void)? = nil
   ) throws -> LXMessage {
     let receiverDestination = try Destination(
       identity: receiverIdentity, direction: .in, kind: .single,
@@ -304,7 +305,7 @@ private final class LoopbackPair {
 
   /// Poll `condition` off the main queue until it holds, then fulfil.
   func poll(
-    until condition: @escaping () -> Bool,
+    until condition: @escaping @Sendable () -> Bool,
     fulfilling expectation: XCTestExpectation,
     limit: Int = 200
   ) {
@@ -321,19 +322,20 @@ private final class LoopbackPair {
 }
 
 /// A loopback interface that can drop packets outright or hold them for later release.
-private final class GatedInterface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class GatedInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: GatedInterface?
 
   /// Packets matching this are discarded, as a lossy hop would discard them.
   ///
   /// The link stays up.
-  var dropOutbound: ((Packet) -> Bool)?
+  var dropOutbound: (@Sendable (Packet) -> Bool)?
   /// Packets matching this are queued instead of delivered, until `releaseHeld()`.
-  var holdOutbound: ((Packet) -> Bool)?
+  var holdOutbound: (@Sendable (Packet) -> Bool)?
 
   private let lock = NSLock()
   private var held: [Data] = []

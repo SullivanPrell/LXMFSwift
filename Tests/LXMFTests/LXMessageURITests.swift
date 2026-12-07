@@ -146,16 +146,16 @@ final class LXMessageURITests: XCTestCase {
     try msg.pack()
     let uri = try msg.asURI()
 
-    var delivered: LXMessage? = nil
-    router.onMessageReceived = { delivered = $0 }
+    let delivered = Locked<LXMessage?>(wrappedValue: nil)
+    router.onMessageReceived = { delivered.wrappedValue = $0 }
     XCTAssertTrue(
       try router.ingestLXMURI(uri),
       "ingestLXMURI must report the message as delivered")
 
-    XCTAssertNotNil(delivered, "ingestLXMURI must deliver the decoded message")
-    XCTAssertEqual(delivered?.destinationHash, msg.destinationHash)
+    XCTAssertNotNil(delivered.wrappedValue, "ingestLXMURI must deliver the decoded message")
+    XCTAssertEqual(delivered.wrappedValue?.destinationHash, msg.destinationHash)
     XCTAssertEqual(
-      delivered?.contentAsString, "ingest test",
+      delivered.wrappedValue?.contentAsString, "ingest test",
       "the delivered message must carry the decrypted content")
   }
 
@@ -170,10 +170,11 @@ final class LXMessageURITests: XCTestCase {
     // A router hosting no matching delivery destination cannot read it, and must say so
     // rather than reporting an ingest it did not perform.
     let router = LXMRouter(transport: Transport.unenforced())
-    var delivered: LXMessage? = nil
-    router.onMessageReceived = { delivered = $0 }
+    let delivered = Locked<LXMessage?>(wrappedValue: nil)
+    router.onMessageReceived = { delivered.wrappedValue = $0 }
     XCTAssertThrowsError(try router.ingestLXMURI(uri))
-    XCTAssertNil(delivered, "a paper message addressed elsewhere must not be delivered")
+    XCTAssertNil(
+      delivered.wrappedValue, "a paper message addressed elsewhere must not be delivered")
   }
 
   func testIngestMalformedURIThrows() {

@@ -210,7 +210,8 @@ struct BackchannelLinkTests {
 ///
 /// B announces, so A has a path to B. B knows A's identity but holds no path to A, so B can only
 /// reach A over a link A opened.
-final class BackchannelPair {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+final class BackchannelPair: @unchecked Sendable {
   let transportA = Transport.unstamped()
   let transportB = Transport.unstamped()
   let ifaceA = PeerSyncLoopInterface(name: "a")

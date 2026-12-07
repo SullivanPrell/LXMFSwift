@@ -16,7 +16,7 @@ import ReticulumSwift
 /// A single stored message in the propagation node's message store.
 ///
 /// Mirrors Python's `propagation_entries` list format (index 0–6).
-public struct PropagationEntry {
+public struct PropagationEntry: Sendable {
   /// [0] Destination hash (16 bytes) the message is addressed to.
   public let destinationHash: Data
   /// [1] Absolute path to the message file on disk.
@@ -53,7 +53,7 @@ public struct PropagationEntry {
 /// Sync state of a propagation peer link.
 ///
 /// Mirrors Python's `LXMPeer` state constants.
-public enum LXMPeerState: UInt8, Equatable {
+public enum LXMPeerState: UInt8, Equatable, Sendable {
   case idle = 0x00
   case linkEstablishing = 0x01
   case linkReady = 0x02
@@ -65,7 +65,7 @@ public enum LXMPeerState: UInt8, Equatable {
 /// Error codes used in peer sync responses.
 ///
 /// Mirrors Python's `LXMPeer.ERROR_*` constants.
-public enum LXMPeerError: UInt8, Equatable {
+public enum LXMPeerError: UInt8, Equatable, Sendable {
   case noIdentity = 0xF0
   case noAccess = 0xF1
   case invalidKey = 0xF3
@@ -104,7 +104,7 @@ extension LXMPeerError {
 /// Peer sync strategy—lazy (on-demand) or persistent (continuous).
 ///
 /// Mirrors Python's `LXMPeer.STRATEGY_*` constants.
-public enum LXMSyncStrategy: Int, Equatable {
+public enum LXMSyncStrategy: Int, Equatable, Sendable {
   case lazy = 0x01
   case persistent = 0x02
 }
@@ -116,7 +116,11 @@ public enum LXMSyncStrategy: Int, Equatable {
 /// Manages the sync state machine: establish link → offer messages → transfer.
 ///
 /// Mirrors Python's `LXMPeer` class in `LXMPeer.py`.
-public final class LXMPeer {
+///
+/// `@unchecked Sendable`: link and resource callbacks reach it from ReticulumSwift's threads.
+/// Its state is read and written under `peerLock` or is `@Locked`, and `router` is set only by
+/// `init`.
+public final class LXMPeer: @unchecked Sendable {
 
   // MARK: - Constants
 
@@ -431,7 +435,7 @@ public final class LXMPeer {
 
   /// Active link to this peer (nil when not syncing).
   /// `private`: a settable link is a way to fake having established one.
-  private var link: Link? = nil
+  @Locked private var link: Link? = nil
 
   /// The transient IDs included in the most recent sync offer sent to this peer.
   /// `private`: assigning this is how the deleted tests faked having sent an offer.

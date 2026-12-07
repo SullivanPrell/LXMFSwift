@@ -61,7 +61,9 @@ final class OpportunisticDeliveryProofTests: XCTestCase {
     wait(for: [proved], timeout: 2.0)
   }
 
-  private func poll(until condition: @escaping () -> Bool, fulfilling e: XCTestExpectation) {
+  private func poll(
+    until condition: @escaping @Sendable () -> Bool, fulfilling e: XCTestExpectation
+  ) {
     DispatchQueue.global().async {
       for _ in 0..<200 {
         if condition() {
@@ -77,7 +79,8 @@ final class OpportunisticDeliveryProofTests: XCTestCase {
 // MARK: - Test network
 
 /// Two transports on a lossless loopback, with an LXMF router on the receiving side only.
-private final class OpportunisticPair {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+private final class OpportunisticPair: @unchecked Sendable {
   let senderTransport = Transport.unenforced()
   let receiverTransport = Transport.unenforced()
   let senderInterface = Loopback(name: "sender")
@@ -128,11 +131,12 @@ private final class OpportunisticPair {
   }
 }
 
-private final class Loopback: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class Loopback: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: Loopback?
 
   init(name: String) { self.name = name }

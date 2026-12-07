@@ -282,17 +282,17 @@ final class PeerOutboundSyncTests: XCTestCase {
     let peer = try net.announceBToA()
     XCTAssertTrue(peer.generatePeeringKey())
 
-    var identifiedAs: Data?
+    let identifiedAs = Locked<Data?>(wrappedValue: nil)
     net.routerB.propagationDestination?.onLinkEstablished = { link in
-      link.onRemoteIdentified = { _, identity in identifiedAs = identity.hash }
+      link.onRemoteIdentified = { _, identity in identifiedAs.wrappedValue = identity.hash }
     }
 
     _ = try net.storeMessage(in: net.routerA, size: 400)
     net.routerA.syncPeers()
-    _ = net.waitUntil("B sees an identity") { identifiedAs != nil }
+    _ = net.waitUntil("B sees an identity") { identifiedAs.wrappedValue != nil }
 
     XCTAssertEqual(
-      identifiedAs, net.identityA.hash,
+      identifiedAs.wrappedValue, net.identityA.hash,
       """
       the sync link never identified. B keys both the peering-key check and the \
       throttle off the remote identity (LXMRouter.swift:3110); an unidentified \
@@ -404,19 +404,19 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertTrue(peer.generatePeeringKey())
     let expectedKey = try XCTUnwrap(peer.peeringKey).stamp
 
-    var captured: MsgPack.Value?
+    let captured = Locked<MsgPack.Value?>(wrappedValue: nil)
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, value, _, _, _ in
-      captured = value
+      captured.wrappedValue = value
       return .bool(false)  // "I have everything"—ends the sync cleanly
     }
 
     let tid = try net.storeMessage(in: net.routerA, size: 400)
     net.routerA.syncPeers()
-    _ = net.waitUntil("the offer arrives") { captured != nil }
+    _ = net.waitUntil("the offer arrives") { captured.wrappedValue != nil }
 
-    guard case .array(let elements)? = captured, elements.count == 2 else {
+    guard case .array(let elements)? = captured.wrappedValue, elements.count == 2 else {
       return XCTFail(
         "the offer must be a two-element array (LXMPeer.py:385), got \(captured as Any)")
     }
@@ -442,18 +442,19 @@ final class PeerOutboundSyncTests: XCTestCase {
     let big = try net.storeMessage(in: net.routerA, size: 4_000)
     let small = try net.storeMessage(in: net.routerA, size: 200)
 
-    var captured: MsgPack.Value?
+    let captured = Locked<MsgPack.Value?>(wrappedValue: nil)
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, value, _, _, _ in
-      captured = value
+      captured.wrappedValue = value
       return .bool(false)
     }
 
     net.routerA.syncPeers()
-    _ = net.waitUntil("the offer arrives") { captured != nil }
+    _ = net.waitUntil("the offer arrives") { captured.wrappedValue != nil }
 
-    guard case .array(let elements)? = captured, case .array(let ids) = elements[1] else {
+    guard case .array(let elements)? = captured.wrappedValue, case .array(let ids) = elements[1]
+    else {
       return XCTFail("no offer captured")
     }
     let order = ids.compactMap { v -> Data? in
@@ -526,28 +527,29 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertTrue(peer.generatePeeringKey())
     _ = try net.storeMessage(in: net.routerA, size: 400)
 
-    var payloads: [MsgPack.Value] = []
+    let payloads = Locked<[MsgPack.Value]>(wrappedValue: [])
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, value, _, _, _ in
-      payloads.append(value)
+      payloads.wrappedValue.append(value)
       // Refuse the first as unidentified, accept-nothing on the retry.
-      return payloads.count == 1
+      return payloads.wrappedValue.count == 1
         ? .uint(UInt64(LXMPeerError.noIdentity.rawValue))
         : .bool(false)
     }
 
     net.routerA.syncPeers()
-    _ = net.waitUntil("the offer is retried") { payloads.count >= 2 }
+    _ = net.waitUntil("the offer is retried") { payloads.wrappedValue.count >= 2 }
 
     XCTAssertEqual(
-      payloads.count, 2,
+      payloads.wrappedValue.count, 2,
       """
       the peer said it saw no identification and the offer was not retried \
       (LXMPeer.py:408-414). Python identifies again and re-syncs immediately; \
       dropping it means the same messages wait for the next scheduled pass.
       """)
-    XCTAssertEqual(payloads.first, payloads.last, "the retry offers the same messages")
+    XCTAssertEqual(
+      payloads.wrappedValue.first, payloads.wrappedValue.last, "the retry offers the same messages")
   }
 
   /// A peer that answers `ERROR_NO_IDENTITY` to *everything* must not be retried forever.
@@ -563,11 +565,11 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertTrue(peer.generatePeeringKey())
     _ = try net.storeMessage(in: net.routerA, size: 400)
 
-    var requests = 0
+    let requests = Locked(wrappedValue: 0)
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, _, _ in
-      requests += 1
+      requests.wrappedValue += 1
       return .uint(UInt64(LXMPeerError.noIdentity.rawValue))
     }
 
@@ -575,9 +577,9 @@ final class PeerOutboundSyncTests: XCTestCase {
     net.settle(0.5)
 
     XCTAssertLessThanOrEqual(
-      requests, 2,
+      requests.wrappedValue, 2,
       """
-      the offer was re-sent \(requests) times to a peer refusing every \
+      the offer was re-sent \(requests.wrappedValue) times to a peer refusing every \
       one. Re-identifying twice on the same link achieves nothing, and \
       unbounded re-entry over a synchronous transport is a stack \
       overflow.
@@ -638,21 +640,21 @@ final class PeerOutboundSyncTests: XCTestCase {
     // Chained onto B's real handler, not substituted for it: that handler is what sets
     // `resourceStrategy = .acceptApp`, and a replacement that omits it makes B refuse the
     // resource—the test would then fail for a reason that has nothing to do with the payload.
-    var captured: Data?
+    let captured = Locked<Data?>(wrappedValue: nil)
     let realHandler = net.routerB.propagationDestination?.onLinkEstablished
     net.routerB.propagationDestination?.onLinkEstablished = { link in
       realHandler?(link)
       let realConclusion = link.onResourceConcluded
       link.onResourceConcluded = { data, a, b in
-        captured = data
+        captured.wrappedValue = data
         realConclusion?(data, a, b)
       }
     }
 
     net.routerA.syncPeers()
-    _ = net.waitUntil("the resource arrives") { captured != nil }
+    _ = net.waitUntil("the resource arrives") { captured.wrappedValue != nil }
 
-    guard case .array(let outer) = try MsgPack.decode(try XCTUnwrap(captured)),
+    guard case .array(let outer) = try MsgPack.decode(try XCTUnwrap(captured.wrappedValue)),
       outer.count == 2, case .double = outer[0],
       case .array(let bodies) = outer[1], case .bytes(let body) = bodies.first
     else {
@@ -771,17 +773,17 @@ final class PeerOutboundSyncTests: XCTestCase {
     _ = try net.storeMessage(in: net.routerA, size: 400)
 
     // Accept the link, never answer the offer, then tear it down from B's side.
-    var responderLink: Link?
+    let responderLink = Locked<Link?>(wrappedValue: nil)
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, link, _ in
-      responderLink = link
+      responderLink.wrappedValue = link
       return nil  // no response—the sync is left hanging
     }
 
     net.routerA.syncPeers()
-    _ = net.waitUntil("B has the link") { responderLink != nil }
-    try XCTUnwrap(responderLink).teardown()
+    _ = net.waitUntil("B has the link") { responderLink.wrappedValue != nil }
+    try XCTUnwrap(responderLink.wrappedValue).teardown()
 
     XCTAssertTrue(
       net.waitUntil("the peer returns to idle", timeout: 3) {
@@ -1031,16 +1033,16 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertTrue(peer.generatePeeringKey())
     _ = try net.storeMessage(in: net.routerA, size: 400)
 
-    var answered = false
+    let answered = Locked(wrappedValue: false)
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, _, _ in
-      answered = true
+      answered.wrappedValue = true
       return response
     }
 
     net.routerA.syncPeers()
-    _ = net.waitUntil("the offer is answered") { answered }
+    _ = net.waitUntil("the offer is answered") { answered.wrappedValue }
     net.settle(0.4)
     return peer
   }

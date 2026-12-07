@@ -249,16 +249,16 @@ final class PropagationThrottleTests: XCTestCase {
         .array([.bytes(offered)]),
       ])
 
-      var answer: MsgPack.Value?
+      let answer = Locked<MsgPack.Value?>(wrappedValue: nil)
       let answered = test.expectation(description: "offer answered")
       _ = try link.request(
         path: LXMPeer.offerRequestPath, nativeValue: request,
         responseCallback: { data, _ in
-          answer = try? MsgPack.decode(data)
+          answer.wrappedValue = try? MsgPack.decode(data)
           answered.fulfill()
         })
       test.wait(for: [answered], timeout: 5.0)
-      return try XCTUnwrap(answer)
+      return try XCTUnwrap(answer.wrappedValue)
     }
   }
 
@@ -313,11 +313,12 @@ final class PropagationThrottleTests: XCTestCase {
 
 // MARK: - Loopback interface
 
-private final class ThrottleLoopInterface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class ThrottleLoopInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: ThrottleLoopInterface?
 
   init(name: String) { self.name = name }

@@ -109,8 +109,8 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
     try msg.pack()
     XCTAssertNil(router.outboundPropagationNode)
 
-    var onFailedCalled = false
-    msg.onFailed = { _ in onFailedCalled = true }
+    let onFailedCalled = Locked(wrappedValue: false)
+    msg.onFailed = { _ in onFailedCalled.wrappedValue = true }
 
     // send() must throw LXMRouterError.noPropagationNode (LXMF 0.9.9).
     XCTAssertThrowsError(try router.send(msg)) { error in
@@ -120,7 +120,8 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
     }
     XCTAssertEqual(msg.state, .failed, "message state must be .failed after the throw")
     // onFailed is not called by the new guard path (Python raises before calling fail_message callbacks).
-    XCTAssertFalse(onFailedCalled, "onFailed callback is not fired by the throw guard path")
+    XCTAssertFalse(
+      onFailedCalled.wrappedValue, "onFailed callback is not fired by the throw guard path")
   }
 
   // MARK: - Propagation node link and delivery
@@ -142,11 +143,11 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
     XCTAssertNotNil(msg.propagationPacked)
 
     // Simulate the propagation node on the B side—accept resources.
-    var receivedPropagation: Data?
+    let receivedPropagation = Locked<Data?>(wrappedValue: nil)
     let receiveExp = expectation(description: "propagation resource received")
     bLink.resourceStrategy = .acceptAll
     bLink.onResourceConcluded = { data, _, _ in
-      receivedPropagation = data
+      receivedPropagation.wrappedValue = data
       receiveExp.fulfill()
     }
 
@@ -158,8 +159,8 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
     wait(for: [receiveExp], timeout: 3.0)
 
     // The propagation node should receive valid msgpack: [timestamp, [lxmf_bytes]].
-    XCTAssertNotNil(receivedPropagation)
-    guard let pp2 = receivedPropagation,
+    XCTAssertNotNil(receivedPropagation.wrappedValue)
+    guard let pp2 = receivedPropagation.wrappedValue,
       case .array(let outer) = try? MsgPack.decode(pp2),
       outer.count == 2,
       case .array(let msgs) = outer[1],
@@ -222,11 +223,12 @@ extension LXMPropagatedDeliveryTests {
   }
 }
 
-private final class LoopIface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class LoopIface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: LoopIface?
   init(name: String) { self.name = name }
   func send(_ packet: Packet) throws {

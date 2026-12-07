@@ -157,7 +157,8 @@ final class OpportunisticProofGatedDeliveryTests: XCTestCase {
 /// The receiver's router proves each opportunistic packet it accepts, as the reference does
 /// (`LXMRouter.py:1927`), so the only thing deciding whether a proof reaches the sender is the
 /// interface.
-private final class OpportunisticPair {
+// `@unchecked Sendable`: a test harness whose fields are set before any traffic.
+private final class OpportunisticPair: @unchecked Sendable {
   let senderTransport = Transport.unstamped()
   let receiverTransport = Transport.unstamped()
   let senderInterface = GatedInterface(name: "sender")
@@ -216,7 +217,9 @@ private final class OpportunisticPair {
 
   /// Queue one opportunistic message without the enqueue-time pass, so each test drives
   /// `processOutbound()` itself.
-  func enqueue(content: String, onDelivery: @escaping (LXMessage) -> Void) throws -> LXMessage {
+  func enqueue(content: String, onDelivery: @escaping @Sendable (LXMessage) -> Void) throws
+    -> LXMessage
+  {
     let message = LXMessage(
       destination: receiverDestination,
       source: senderDestination,
@@ -240,17 +243,18 @@ private enum HarnessError: Error {
 
 /// A synchronous loopback interface that can drop packets outright or hold them for later
 /// release.
-private final class GatedInterface: Interface {
+// `@unchecked Sendable`: a test double whose fields are set before any traffic.
+private final class GatedInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: GatedInterface?
 
   /// Packets matching this are discarded, as a lossy hop would discard them.
-  var dropOutbound: ((Packet) -> Bool)?
+  var dropOutbound: (@Sendable (Packet) -> Bool)?
   /// Packets matching this are queued until `releaseHeld()`.
-  var holdOutbound: ((Packet) -> Bool)?
+  var holdOutbound: (@Sendable (Packet) -> Bool)?
 
   private let lock = NSLock()
   private var held: [Data] = []
@@ -311,7 +315,7 @@ private final class GatedInterface: Interface {
 }
 
 /// Thread-safe boolean.
-private final class Flag {
+private final class Flag: @unchecked Sendable {
   private let lock = NSLock()
   private var raised = false
 
@@ -328,7 +332,7 @@ private final class Flag {
 }
 
 /// Thread-safe counter.
-private final class Counter {
+private final class Counter: @unchecked Sendable {
   private let lock = NSLock()
   private var count = 0
 
