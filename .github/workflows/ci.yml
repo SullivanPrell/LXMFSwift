@@ -6,25 +6,6 @@ on:
   pull_request:
 
 jobs:
-  # The oldest toolchain the runner image carries builds the library. Swift 5.10 left with the
-  # macos-14 image, so CI no longer builds with a toolchain older than Swift 6. Tests run in
-  # build-test, on a pinned Xcode.
-  build-minimum:
-    name: Build (oldest Xcode)
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Select oldest Xcode
-        run: |
-          oldest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | head -1)
-          echo "Selecting: $oldest"
-          sudo xcode-select -s "$oldest/Contents/Developer"
-      - name: Show toolchain
-        run: swift --version
-      # Resolves ReticulumSwift from its published GitHub release.
-      - name: Build
-        run: swift build
-
   build-test:
     name: Build & test (macOS)
     runs-on: macos-15

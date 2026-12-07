@@ -7,6 +7,7 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ### Changed
 
+- **Building needs Swift 6.2 (Xcode 26).** `swift-tools-version` is 6.2.
 - Every target builds in the Swift 6 language mode.
 - `LXMRouter.onMessageReceived` and `LXMessage.onDelivery`, `onFailed` and `onStateChange` are
   `@Sendable`: the router calls them from link and resource threads. A Swift 6 caller that
