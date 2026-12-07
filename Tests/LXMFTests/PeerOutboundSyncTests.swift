@@ -418,7 +418,7 @@ final class PeerOutboundSyncTests: XCTestCase {
 
     guard case .array(let elements)? = captured.wrappedValue, elements.count == 2 else {
       return XCTFail(
-        "the offer must be a two-element array (LXMPeer.py:385), got \(captured as Any)")
+        "the offer must be a two-element array (LXMPeer.py:385), got \(captured.wrappedValue as Any)")
     }
     guard case .bytes(let key) = elements[0] else {
       return XCTFail("element 0 must be the raw 32-byte peering stamp, got \(elements[0])")

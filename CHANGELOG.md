@@ -5,6 +5,10 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.19.0]—Swift 6 language mode, ReticulumSwift 1.35.0
+
+LXMFSwift requires ReticulumSwift 1.35.0, which needs Swift 6.2 to build.
+
 ### Changed
 
 - **Building needs Swift 6.2 (Xcode 26).** `swift-tools-version` is 6.2.
