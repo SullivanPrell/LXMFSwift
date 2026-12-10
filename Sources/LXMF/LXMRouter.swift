@@ -3268,7 +3268,7 @@ public final class LXMRouter: @unchecked Sendable {
   }
 
   /// Test helper: directly inject a message into the pending outbound queue.
-  public func testInjectPendingOutbound(_ message: LXMessage) {
+  func testInjectPendingOutbound(_ message: LXMessage) {
     lock.lock()
     defer { lock.unlock() }
     if !unsafePendingOutbound.contains(where: { $0 === message }) {

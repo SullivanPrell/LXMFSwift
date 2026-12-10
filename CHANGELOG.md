@@ -5,6 +5,13 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.20.0]—a test hook is no longer public
+
+### Removed
+
+- **Source-breaking:** the test hook `LXMRouter.testInjectPendingOutbound(_:)` is no longer
+  public.
+
 ## [1.19.0]—Swift 6 language mode, ReticulumSwift 1.35.0
 
 LXMFSwift requires ReticulumSwift 1.35.0, which needs Swift 6.2 to build.
