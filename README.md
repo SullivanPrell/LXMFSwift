@@ -1,15 +1,15 @@
 # LXMFSwift
 
 > **Reticulum and LXMF are the work of [Mark Qvist](https://github.com/markqvist).** LXMFSwift
-> is a community translation of his Python LXMF implementation into Swift. It's
-> **not an official Reticulum project** and **not a clean-room implementation**. The
+> is a community translation of his Python LXMF implementation into Swift. It isn't
+> an official Reticulum project or a clean-room implementation. The
 > canonical project and reference implementation live at
-> **[github.com/markqvist/LXMF](https://github.com/markqvist/LXMF)**, part of the broader
-> **[Reticulum](https://github.com/markqvist/Reticulum)** network created by Mark Qvist;
+> [github.com/markqvist/LXMF](https://github.com/markqvist/LXMF), part of the broader
+> [Reticulum](https://github.com/markqvist/Reticulum) network created by Mark Qvist;
 > start there to understand the protocol itself. See [Provenance](#provenance).
 
-A Swift port of [LXMF](https://github.com/markqvist/LXMF)—the **Lightweight
-Extensible Message Format**—built to interoperate with the Python reference
+A Swift port of [LXMF](https://github.com/markqvist/LXMF), the Lightweight
+Extensible Message Format, built to interoperate with the Python reference
 implementation.
 
 [![Platforms](https://img.shields.io/badge/platforms-iOS%2016%2B%20%7C%20macOS%2013%2B-blue)](#requirements)
@@ -18,12 +18,12 @@ implementation.
 [![Coverage](https://img.shields.io/badge/coverage-77%25-green)](#testing)
 [![License](https://img.shields.io/badge/license-Reticulum-lightgrey)](LICENSE)
 
-LXMF is the messaging layer of the Reticulum ecosystem—the format behind apps
+LXMF is the messaging layer of the Reticulum ecosystem, and the format behind apps
 like Sideband and NomadNet. It provides store-and-forward, end-to-end encrypted
-messages that can travel opportunistically, over a direct link, or be parked on a
-**propagation node** for later pickup, all without any central server.
+messages that can travel opportunistically, go over a direct link, or wait on a
+propagation node for later pickup, all without any central server.
 
-**LXMFSwift** translates that format and its router into Swift, on top of
+LXMFSwift translates that format and its router into Swift, on top of
 [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift). In the
 interoperability suite, Swift and Python LXMF nodes deliver messages to each other in
 both directions.
@@ -103,8 +103,8 @@ tickets, and the message store.
 
 ## Documentation
 
-- [docs/USAGE.md](docs/USAGE.md)—delivery methods, propagation, stamps, tickets
-- [CONTRIBUTING.md](CONTRIBUTING.md)—dev workflow and conventions
+- [docs/USAGE.md](docs/USAGE.md): delivery methods, propagation, stamps, tickets
+- [CONTRIBUTING.md](CONTRIBUTING.md): dev workflow and conventions
 
 ## Testing
 
@@ -128,7 +128,7 @@ that way carry a `Co-Authored-By: Claude` trailer.
 
 ## License
 
-Released under the **Reticulum License** (no use in harm-capable systems; no use
+Released under the Reticulum License (no use in harm-capable systems; no use
 for AI/ML training datasets). See [LICENSE](LICENSE). LXMFSwift is a derivative
 work of [LXMF](https://github.com/markqvist/LXMF) by Mark Qvist, as
 [Provenance](#provenance) describes. See [NOTICE](NOTICE).
