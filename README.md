@@ -47,7 +47,7 @@ behaves. Where this port differs from it, the port is wrong. Unit tests cover ab
 ## Requirements
 
 - Swift 6.2+ (Xcode 26+), iOS 18+ / macOS 15+
-- Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift) 1.35.0+
+- Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift) 1.37.0+
 
 ## Installation
 
