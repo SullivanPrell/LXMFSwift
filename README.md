@@ -12,7 +12,7 @@ A Swift port of [LXMF](https://github.com/markqvist/LXMF), the Lightweight
 Extensible Message Format, built to interoperate with the Python reference
 implementation.
 
-[![Platforms](https://img.shields.io/badge/platforms-iOS%2016%2B%20%7C%20macOS%2013%2B-blue)](#requirements)
+[![Platforms](https://img.shields.io/badge/platforms-iOS%2018%2B%20%7C%20macOS%2015%2B-blue)](#requirements)
 [![Swift](https://img.shields.io/badge/Swift-6.2-orange)](https://swift.org)
 [![CI](https://github.com/SullivanPrell/LXMFSwift/actions/workflows/ci.yml/badge.svg)](https://github.com/SullivanPrell/LXMFSwift/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-77%25-green)](#testing)
@@ -32,7 +32,7 @@ This is part of the [ReticulumSwift stack](https://github.com/SullivanPrell/Reti
 
 ## Status
 
-LXMFSwift is **experimental**. It tracks Python LXMF 1.3.0 and covers the message
+LXMFSwift is **experimental**. It tracks Python LXMF 1.3.2 and covers the message
 format and the router, which runs as a client or as a propagation node. It hasn't had an
 independent security review. The Python implementation is the authority on how LXMF
 behaves. Where this port differs from it, the port is wrong. Unit tests cover about
@@ -47,7 +47,7 @@ behaves. Where this port differs from it, the port is wrong. Unit tests cover ab
 ## Requirements
 
 - Swift 6.2+ (Xcode 26+), iOS 18+ / macOS 15+
-- Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift) 1.23.0+
+- Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift) 1.35.0+
 
 ## Installation
 
