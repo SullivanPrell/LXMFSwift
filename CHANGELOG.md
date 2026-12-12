@@ -5,6 +5,17 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.20.1]—builds with ReticulumSwift 1.37.0
+
+LXMFSwift requires ReticulumSwift 1.37.0. LXMFSwift 1.20.0 doesn't compile against it, because
+1.37.0 adds `MsgPack.Value.ext`.
+
+### Fixed
+
+- A field holding a MessagePack ext value, such as the timestamp Python packs for a `datetime`,
+  decodes to that `MsgPack.Value` and packs back unchanged. A field set to a `MsgPack.Value`
+  packs as that value.
+
 ## [1.20.0]—a test hook is no longer public
 
 ### Removed
