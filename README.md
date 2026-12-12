@@ -1,12 +1,13 @@
 # LXMFSwift
 
-> **Reticulum and LXMF are the work of [Mark Qvist](https://github.com/markqvist).** LXMFSwift
-> is a community translation of his Python LXMF implementation into Swift. It isn't
-> an official Reticulum project or a clean-room implementation. The
-> canonical project and reference implementation live at
-> [github.com/markqvist/LXMF](https://github.com/markqvist/LXMF), part of the broader
-> [Reticulum](https://github.com/markqvist/Reticulum) network created by Mark Qvist;
-> start there to understand the protocol itself. See [Provenance](#provenance).
+> **Reticulum and LXMF are the work of [Mark Qvist](https://github.com/markqvist).**
+> LXMFSwift is a community translation of his Python LXMF implementation
+> into Swift. It isn't an official Reticulum project or a clean-room
+> implementation. The canonical project and reference implementation live at
+> [github.com/markqvist/LXMF](https://github.com/markqvist/LXMF), part of the
+> broader [Reticulum](https://github.com/markqvist/Reticulum) network created by
+> Mark Qvist. Start there to learn the protocol itself. See
+> [Provenance](#provenance).
 
 A Swift port of [LXMF](https://github.com/markqvist/LXMF), the Lightweight
 Extensible Message Format, built to interoperate with the Python reference
@@ -15,39 +16,44 @@ implementation.
 [![Platforms](https://img.shields.io/badge/platforms-iOS%2018%2B%20%7C%20macOS%2015%2B-blue)](#requirements)
 [![Swift](https://img.shields.io/badge/Swift-6.2-orange)](https://swift.org)
 [![CI](https://github.com/SullivanPrell/LXMFSwift/actions/workflows/ci.yml/badge.svg)](https://github.com/SullivanPrell/LXMFSwift/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-77%25-green)](#testing)
+[![Coverage](https://img.shields.io/badge/coverage-77%25-green)](#run-the-tests)
 [![License](https://img.shields.io/badge/license-Reticulum-lightgrey)](LICENSE)
 
-LXMF is the messaging layer of the Reticulum ecosystem, and the format behind apps
-like Sideband and NomadNet. It provides store-and-forward, end-to-end encrypted
-messages that can travel opportunistically, go over a direct link, or wait on a
-propagation node for later pickup, all without any central server.
+LXMF is the messaging layer of the Reticulum ecosystem and the format behind
+apps like Sideband and NomadNet. It carries end-to-end encrypted,
+store-and-forward messages that travel opportunistically, over a direct link,
+or through a propagation node that holds them for later pickup. They need no
+central server.
 
 LXMFSwift translates that format and its router into Swift, on top of
 [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift). In the
-interoperability suite, Swift and Python LXMF nodes deliver messages to each other in
-both directions.
+interoperability suite, Swift and Python LXMF nodes deliver messages to each
+other in both directions.
 
-This is part of the [ReticulumSwift stack](https://github.com/SullivanPrell/ReticulumSwift#the-reticulumswift-stack).
+This is part of the
+[ReticulumSwift stack](https://github.com/SullivanPrell/ReticulumSwift#the-reticulumswift-stack).
 
 ## Status
 
-LXMFSwift is **experimental**. It tracks Python LXMF 1.3.2 and covers the message
-format and the router, which runs as a client or as a propagation node. It hasn't had an
-independent security review. The Python implementation is the authority on how LXMF
-behaves. Where this port differs from it, the port is wrong. Unit tests cover about
-77% of lines.
+LXMFSwift is **experimental**. It tracks Python LXMF 1.3.2 and covers the
+message format and the router, which runs as a client or as a propagation node.
+It hasn't had an independent security review. The Python implementation is the
+authority on how LXMF behaves. Where this port differs from it, the port is
+wrong. Unit tests cover about 77% of lines.
 
-- LXMessage: wire-compatible pack/unpack, packed-container files, URI, QR, compression.
-- Stamps & tickets: proof-of-work stamps, ticket stamps, cost enforcement.
-- LXMRouter: opportunistic / direct / propagated delivery, announces, auth,
+- LXMessage: wire-compatible pack/unpack, packed-container files, URI, QR,
+  compression.
+- Stamps and tickets: proof-of-work stamps, ticket stamps, cost enforcement.
+- LXMRouter: opportunistic, direct, and propagated delivery, announces, auth,
   priority, ignore lists, message lifecycle.
-- Propagation node: peering, sync, offer/get protocol; client-side sync.
+- Propagation node: peering, sync, the offer/get protocol, and client-side
+  sync.
 
 ## Requirements
 
 - Swift 6.2+ (Xcode 26+), iOS 18+ / macOS 15+
-- Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift) 1.37.0+
+- Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift)
+  1.37.0+
 
 ## Installation
 
@@ -60,7 +66,7 @@ targets: [
 ]
 ```
 
-## Quick start
+## Get started
 
 ```swift
 import ReticulumSwift
@@ -96,17 +102,18 @@ let message = LXMessage(
 try router.send(message)
 ```
 
-`message.desiredMethod` can be set to `.opportunistic`, `.direct`, or
-`.propagated`; left unset, the router picks based on what's reachable. See
+Set `message.desiredMethod` to `.opportunistic`, `.direct`, or `.propagated`.
+Left unset, the router picks a method from what's reachable. See
 [docs/USAGE.md](docs/USAGE.md) for delivery methods, propagation nodes, stamps,
 tickets, and the message store.
 
 ## Documentation
 
-- [docs/USAGE.md](docs/USAGE.md): delivery methods, propagation, stamps, tickets
-- [CONTRIBUTING.md](CONTRIBUTING.md): dev workflow and conventions
+- [docs/USAGE.md](docs/USAGE.md): delivery methods, propagation, stamps,
+  tickets
+- [CONTRIBUTING.md](CONTRIBUTING.md): development workflow and conventions
 
-## Testing
+## Run the tests
 
 ```sh
 swift test
@@ -114,21 +121,27 @@ swift test
 RETICULUM_LOCAL_DEPS=1 swift test
 ```
 
+## Contact
+
+Report bugs and request features in
+[GitHub issues](https://github.com/SullivanPrell/LXMFSwift/issues).
+
 ## Provenance
 
-LXMFSwift is a translation of the Python LXMF implementation, not an independent or
-clean-room implementation of the protocol. Its authors wrote it from the Python source,
-and the code follows that source closely: types, functions, constants, and control flow
-mirror their Python counterparts, and doc comments in 8 of 10 of the files in `Sources/`
-cite the Python file, function, or line that each part translates. That makes it a
+LXMFSwift is a translation of the Python LXMF implementation, not an independent
+or clean-room implementation of the protocol. Its authors wrote it from the
+Python source. Types, functions, constants, and control flow mirror their
+Python counterparts, and doc comments in most files in `Sources/` cite the
+Python file, function, or line each part translates. That makes LXMFSwift a
 derivative work of LXMF. See [NOTICE](NOTICE).
 
-Its authors wrote most of the code with machine assistance (Claude Code). Commits made
-that way carry a `Co-Authored-By: Claude` trailer.
+Its authors wrote most of the code with machine assistance (Claude Code).
+Commits made that way carry a `Co-Authored-By: Claude` trailer.
 
 ## License
 
-Released under the Reticulum License (no use in harm-capable systems; no use
-for AI/ML training datasets). See [LICENSE](LICENSE). LXMFSwift is a derivative
-work of [LXMF](https://github.com/markqvist/LXMF) by Mark Qvist, as
+LXMFSwift is released under the Reticulum License, which forbids using the
+software in systems that can purposefully harm human beings or to create
+AI/ML/LLM training datasets. See [LICENSE](LICENSE). LXMFSwift is a derivative work of
+[LXMF](https://github.com/markqvist/LXMF) by Mark Qvist, as
 [Provenance](#provenance) describes. See [NOTICE](NOTICE).
