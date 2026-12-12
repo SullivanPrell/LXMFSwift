@@ -5,7 +5,7 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
-## [1.20.1]—builds with ReticulumSwift 1.37.0
+## [1.20.1] - builds with ReticulumSwift 1.37.0
 
 LXMFSwift requires ReticulumSwift 1.37.0. LXMFSwift 1.20.0 doesn't compile against it, because
 1.37.0 adds `MsgPack.Value.ext`.
@@ -16,14 +16,14 @@ LXMFSwift requires ReticulumSwift 1.37.0. LXMFSwift 1.20.0 doesn't compile again
   decodes to that `MsgPack.Value` and packs back unchanged. A field set to a `MsgPack.Value`
   packs as that value.
 
-## [1.20.0]—a test hook is no longer public
+## [1.20.0] - a test hook is no longer public
 
 ### Removed
 
 - **Source-breaking:** the test hook `LXMRouter.testInjectPendingOutbound(_:)` is no longer
   public.
 
-## [1.19.0]—Swift 6 language mode, ReticulumSwift 1.35.0
+## [1.19.0] - Swift 6 language mode, ReticulumSwift 1.35.0
 
 LXMFSwift requires ReticulumSwift 1.35.0, which needs Swift 6.2 to build.
 
@@ -41,7 +41,7 @@ LXMFSwift requires ReticulumSwift 1.35.0, which needs Swift 6.2 to build.
 - `enablePropagation()` loads the saved node statistics under the router's lock.
 - The value types are `Sendable`.
 
-## [1.18.0]—iOS 18 and macOS 15 floor, ReticulumSwift 1.34.1
+## [1.18.0] - iOS 18 and macOS 15 floor, ReticulumSwift 1.34.1
 
 LXMFSwift requires ReticulumSwift 1.34.1, which moves to the same floor and makes its callback
 types `@Sendable`. In the Swift 5 language mode LXMFSwift builds against it with warnings.
@@ -52,7 +52,7 @@ types `@Sendable`. In the Swift 5 language mode LXMFSwift builds against it with
   and the package needs Swift 6.0 tools (Xcode 16). Every target still builds in the Swift 5
   language mode. ReticulumSwift moves to the same floor.
 
-## [1.17.0]—LXMF 1.3.2: stamps over the bare material and required PN metadata
+## [1.17.0] - LXMF 1.3.2: stamps over the bare material and required PN metadata
 
 LXMFSwift requires ReticulumSwift 1.33.0, which enforces stamps and stamps every link request,
 as RNS 1.6.2 does.
@@ -84,7 +84,7 @@ LXMFSwift now tracks LXMF 1.3.2. `lxmfProtocolVersion` reads `1.3.2`; it had rea
 - `LXMPeer.remote_impl` and `remote_vers`, and their `lxmd` status lines (upstream 15ca16f).
   This port has no `lxmd` status command to show them.
 
-## [1.16.0]—stamp-cost getters, and a propagated message is sent, not delivered
+## [1.16.0] - stamp-cost getters, and a propagated message is sent, not delivered
 
 LXMFSwift requires ReticulumSwift 1.30.0, which binds a link to the interface it was built on.
 
@@ -119,7 +119,7 @@ LXMFSwift requires ReticulumSwift 1.30.0, which binds a link to the interface it
   queued during a pass when the pass ends. The cancel-callback bullet stays: the port reports
   the cancelled message, where Python reports the last one in the queue.
 
-## [1.15.0]—propagation node access checks and inbound sync throttling
+## [1.15.0] - propagation node access checks and inbound sync throttling
 
 ### Changed
 
@@ -186,7 +186,7 @@ LXMFSwift requires ReticulumSwift 1.30.0, which binds a link to the interface it
   match the real spellings, and they flag a stored `public var` that has a `didSet` or
   `willSet` observer.
 
-## [1.14.0]—LXMF 1.3.1: stamps checked against the bare workblock first
+## [1.14.0] - LXMF 1.3.1: stamps checked against the bare workblock first
 
 ### LXMF 1.3.1 parity
 
@@ -207,7 +207,7 @@ stamp is generated instead of at once.
   next link, the replay cleared it, and the offer response found no link to send on. A close
   now resets the peer only when it's for the peer's current link.
 
-## [1.13.0]—LXMF 1.3.0: fractional stamp costs, and a queue that holds on slow paths
+## [1.13.0] - LXMF 1.3.0: fractional stamp costs, and a queue that holds on slow paths
 
 LXMFSwift now tracks Python LXMF 1.3.0. Against LXMF 1.3.0 on RNS 1.6.0, with ReticulumSwift
 `main` at `8d32557`, reticulum-interop's five LXMF files report 25 passed and skip the 6 Go
@@ -314,7 +314,7 @@ requires ReticulumSwift 1.28.0, which matches RNS 1.6.0.
 - The sync rate's divisor floor of 1 µs (`LXMPeer.py:515`). The port keeps the previous rate
   when no time has passed.
 
-## [1.12.0]—a message sent during an outbound pass goes out when the pass ends
+## [1.12.0] - a message sent during an outbound pass goes out when the pass ends
 
 A message that reaches the outbound queue, from a send or an announce, while a pass runs now goes
 out when that pass ends, as Python's triggers wait out the running pass. It waited up to 4 s. This
@@ -329,7 +329,7 @@ dial, as Python's does.
   (`Handlers.py:29`, `:51`, `LXMRouter.py:1859`). The port skipped the trigger, so the message
   waited up to 4 s for the next jobs tick. `processOutbound()` now returns whether it ran.
 
-## [1.11.1]—announce integers can't stop the process, and the message store expires
+## [1.11.1] - announce integers can't stop the process, and the message store expires
 
 LXMFSwift requires ReticulumSwift 1.26.0, which refuses a resource advertisement with a count
 past `Int.max` and stops decompression at 64 MiB. A propagation node receives resources from peers
@@ -355,7 +355,7 @@ it doesn't control.
 - The module's internal `SecureRandom` and `Data(hexString:)` are gone. Callers use the
   ReticulumSwift `SecureRandom` and `Data(hex:)`.
 
-## [1.11.0]—sending never waits for a stamp
+## [1.11.0] - sending never waits for a stamp
 
 LXMFSwift requires ReticulumSwift 1.25.0, which sends link keepalives in the clear as Python
 does. Before it, a direct-delivery link to a Python or Go node closed about 15 s after its last
@@ -409,7 +409,7 @@ MeshChatX's cost of 8 on an M-series Mac, and longer on a phone.
 - Python's cancel branches pass the failed callback the last message in the queue rather than the
   cancelled one (`LXMRouter.py:2669`, `:2698`). The port reports the cancelled message.
 
-## [1.10.1]—messages that peers enforcing stamps accept
+## [1.10.1] - messages that peers enforcing stamps accept
 
 ### Fixed
 
@@ -422,7 +422,7 @@ MeshChatX's cost of 8 on an M-series Mac, and longer on a phone.
   `LXMFDeliveryAnnounceHandler`, which takes the full signature and path responses, as
   `Handlers.py:12` does, and its private copy is gone.
 
-## [1.10.0]—backchannel links, and peering depth in Python's hops
+## [1.10.0] - backchannel links, and peering depth in Python's hops
 
 LXMFSwift requires ReticulumSwift 1.24.0, whose `Transport.hopsTo` answers Python's hop count:
 one more than the wire count, except on a local client's interface or the interface to a shared
@@ -436,8 +436,8 @@ propagation node 5 hops away by Python's count no longer peers. Under 1.9.0 it d
 After delivering a DIRECT message, the sender identifies on its link as the message's source. It
 does so once per link, and only on a link it initiated, as one of its registered delivery
 identities (`LXMRouter.py:2770-2783`). The receiver files that link in `backchannelLinks` under
-the sender's delivery hash (`:2064-2067`), and a DIRECT message to that hash goes over it rather
-than over a new link. A direct link takes precedence when both exist, and a send that finds a
+the sender's delivery hash (`:2064-2067`), and a DIRECT message to that hash goes over it instead
+of a new link. A direct link takes precedence when both exist, and a send that finds a
 backchannel closed drops it (`:2856-2902`). `deliveryLinkAvailable(destinationHash:)` counts
 backchannels (`:769-771`).
 
@@ -446,7 +446,7 @@ packets and resources, and every delivery link tracks physical-layer statistics 
 A DIRECT message delivered as a resource ends as one delivered as a packet does: progress
 reaches 1.0, and a repeated completion doesn't call `onDelivery` again (`LXMessage.py:604-606`).
 
-## [1.9.0]—LXMF 1.2.0 parity
+## [1.9.0] - LXMF 1.2.0 parity
 
 LXMFSwift now tracks Python LXMF 1.2.0, and requires ReticulumSwift 1.23.0, which ports the
 RNS 1.5.5 path timeouts that LXMF 1.2.0 reads.
@@ -489,7 +489,7 @@ direct, and propagated branches of `processOutbound` follow LXMF 1.2.0
 - A direct link that closes stays recorded until its branch runs, which requests the path again
   and reschedules. Link callbacks no longer count attempts, so one failure costs one attempt.
 - A failed resource transfer returns the message to the queue unless the recipient rejected it.
-- A stale link is waited out rather than counted.
+- A stale link is waited out, not counted.
 - An exception while encrypting or sending fails the message (`LXMRouter.py:2640-2646`).
 
 `send(_:)` requests an unknown path before it queues an opportunistic message, and the first
@@ -517,7 +517,7 @@ the same way.
 - The router reads path state from its own transport. Python asks the shared instance over RPC
   when it's a client.
 
-## [1.8.0]—opportunistic delivery is proved
+## [1.8.0] - opportunistic delivery is proved
 
 ### An opportunistic delivery is now proved back to its sender
 
@@ -584,191 +584,187 @@ The release's other change lowers the log level of a display-name decode failure
 `LICENSE` carries the upstream copyright line, and the README states that this package
 translates the Python reference.
 
-## [1.7.1]—a stale link is recoverable
+## [1.7.1] - a stale link is recoverable
 
 ### A stale link is no longer treated as a dead one
 
 ReticulumSwift 1.10.2 changed what `Link.status == .stale` means. It used to be a marker set
-immediately before teardown; it is now a **live, recoverable** state—the link is held for a
+immediately before teardown. It is now a live, recoverable state: the link is held for a
 grace tick and any inbound packet promotes it back to `.active` (`RNS/Link.py:753-755`, `:939`).
 
-This router shipped the same day still classifying `.stale` with `.closed` and `.failed`: it
-dropped its reference to the link, burned a delivery attempt, and requested a path—while RNS
-was still holding that session open and might have recovered it a moment later. The two releases
-disagreed about the same enum case.
+This router shipped the same day still classifying `.stale` with `.closed` and `.failed`. It
+dropped its reference to the link, used up a delivery attempt, and requested a path, while RNS
+was still holding that session open and might have recovered it a moment later.
 
-Python never had the problem because it branches only on `ACTIVE` and `CLOSED`
-(`LXMRouter.py:2784`, `:2797`): a stale link falls through both branches and is simply waited
+Python branches only on `ACTIVE` and `CLOSED`
+(`LXMRouter.py:2784`, `:2797`), so a stale link falls through both branches and is waited
 out. The direct-link and propagation-link paths now do the same, and
-`reapClosedOutboundPropagationLink` no longer reaps a stale link. Nothing is lost from
-`bugs/020`'s guarantee: a transfer that genuinely stops progressing is still terminated by
-`cleanLinks(syncStallTimeout:)`, which is the layer that owns that job.
+`reapClosedOutboundPropagationLink` no longer reaps a stale link. `bugs/020`'s guarantee still
+holds: `cleanLinks(syncStallTimeout:)` terminates a transfer that stops progressing.
 
-Found by the post-release adversarial audit—a cross-package interaction that neither package's
-own test suite could see.
+The post-release adversarial audit found this. Neither package's own test suite could see the
+interaction.
 
-## [1.7.0]—propagation-sync terminality, the packet upload path, and the retry ladder
+## [1.7.0] - propagation-sync terminality, the packet upload path, and the retry ladder
 
 ### The outbound retry ladder runs on the reference's numbers and gate (`bugs/013 §9`)
 
 Python LXMF 1.1.0 paces delivery with `DELIVERY_RETRY_WAIT = 10`, `PATH_REQUEST_WAIT = 7` and
-`MAX_PATHLESS_TRIES = 1` (`LXMRouter.py:30-34`); the port shipped 12, 15 and 2—the 12 being
-LXMF's pre-0.2.8 retry wait—so a Swift sender made two pathless sends before its first path
+`MAX_PATHLESS_TRIES = 1` (`LXMRouter.py:30-34`). The port shipped 12, 15 and 2 (the 12 was
+LXMF's pre-0.2.8 retry wait), so a Swift sender made two pathless sends before its first path
 request, spaced retries 12 s apart and sat 15 s after every path request. Delivery to a pathless
 destination converged roughly twice as slowly as the reference's. The constants now match, each
 pinned by test against the Python values.
 
 Two neighbours fixed in the same pass:
 
-- **The attempts gate is `<=`, and lives in one seam.** The reference gates every method branch
+- **The attempts limit is `<=`, checked in one place.** The reference guards every method branch
   with `delivery_attempts <= MAX_DELIVERY_ATTEMPTS` (`LXMRouter.py:2736,:2766,:2853`), giving a
-  message six real attempts before `fail_message` (`:2564-2571`); the port failed fast on `>=`,
-  giving five. Worse, the opportunistic path-request branch sat *in front of* the gate, so a
-  pathless opportunistic message never failed at all—it re-requested a path forever. All three
+  message six attempts before `fail_message` (`:2564-2571`); the port failed fast on `>=`,
+  giving five. The opportunistic path-request branch also ran before that check, so a
+  pathless opportunistic message never failed: it re-requested a path forever. All three
   branches now guard with `<=` and give up through one `failMessage(_:)`, the port of
   `fail_message`: progress reset, dequeue, `.failed` unless already `.rejected`, failed callback.
 
 - **Stale-path rediscovery** (`LXMRouter.py:2743-2752`) had no Swift counterpart. When an
-  opportunistic message has a path that still has not delivered by
+  opportunistic message has a path that still hasn't delivered by
   `MAX_PATHLESS_TRIES + 1` attempts, the reference treats the path as stale: drop it, then
   re-request it half a second later (`rediscover_job`). Without the branch, a Swift sender
   holding a path entry that outlived the route retried into the dead path until the message
-  failed, where Python recovers and delivers. This was the only piece that could strand a
+  failed, where Python recovers and delivers. Of these defects, only this one could strand a
   message outright.
 
 Python maps a closed outbound propagation link onto the sync state machine in `clean_links`
 (`LXMRouter.py:991-1000`); the port's `onClosed` handlers cleared the link reference and left
 `propagationTransferState` wherever it was, so "Sync Now" against an unreachable node spun for
-the lifetime of the process. One method—`reapClosedOutboundPropagationLink()`—now carries
+the lifetime of the process. `reapClosedOutboundPropagationLink()` now carries
 the reference's mapping (complete acknowledges to idle; in flight fails; an existing failure
-stands), called from both `onClosed` handlers immediately and from `cleanLinks` on the
-reference's own schedule. A deliberate cancel stays a cancel for the reference's own reason:
+stands). Both `onClosed` handlers call it immediately, and `cleanLinks` calls it on the
+reference's own schedule. A deliberate cancel stays a cancel, as in the reference:
 `cancelPropagationNodeRequests` clears the reference before tearing down, so the closure finds
 nothing to map.
 
-Found while proving it: **`propagationTransferState = .requestSent` sat after
-`link.request(...)`**, and the response callback can run inside that call—so a sync that
-completed inline had its `.done` stomped back to `.requestSent`. The reference has the same
+`propagationTransferState = .requestSent` also sat after `link.request(...)`, and the
+response callback can run inside that call. A sync that completed inline had its `.done`
+overwritten with `.requestSent`. The reference has the same
 line order (`:520`) as a latent race its network never resolves inline. The write moved before
 the callout.
 
-Also new, port-only and recorded as such: `cleanLinks(syncStallTimeout:)` bounds a sync on a
-*live* link that has stopped moving (default 240 s, above the RNS inactivity teardown so the
-watchdog gets the first move). The reference has nothing for this case; a caller waiting on a
+`cleanLinks(syncStallTimeout:)` is new and exists only in this port. It bounds a sync on a
+live link that has stopped moving (default 240 s, above the RNS inactivity teardown so the
+watchdog acts first). The reference has nothing for this case; a caller waiting on a
 terminal state would wait forever.
 
 ### A propagation node ingests and proves single-packet uploads (`bugs/021`)
 
-Python's `propagation_link_established` sets **both** a packet callback and the resource
-callbacks (`LXMRouter.py:2189-2193`); the port wired only the resource path, so the plaintext
-of every single-packet upload was dropped without a proof—and Python clients take the packet
+Python's `propagation_link_established` sets both a packet callback and the resource
+callbacks (`LXMRouter.py:2189-2193`). The port wired only the resource path, so the plaintext
+of every single-packet upload was dropped without a proof. Python clients take the packet
 path for any message whose container fits 319 bytes, an ordinary short chat message. The node
-worked for long messages and lost short ones, presenting as random.
+kept long messages and lost short ones, which looked random.
 
 `handleInboundPropagationPacket` mirrors `propagation_packet` (`:2234-2260`): validate every
 stamp, ingest through the same `ingestPropagatedLXM` the resource path uses, prove only when
-the whole set validated, answer `ERROR_INVALID_STAMP` and tear down otherwise. Deliberately
-narrower than the resource path—no autopeering, no peer credit, no throttle—because the
-reference's packet path is a client surface, not a peer one.
+the whole set validated, answer `ERROR_INVALID_STAMP` and tear down otherwise. It does no
+autopeering, peer credit, or throttling, unlike the resource path, because the
+reference's packet path serves clients, not peers.
 
-### The suite's ThreadSanitizer count is zero, and can be gated on (`bugs/056`)
+### The suite's ThreadSanitizer count is zero, so a check can require it (`bugs/056`)
 
-Two data races in **test code** made the suite report 2–3 TSan warnings on good code, so a real
+Two data races in test code made the suite report 2 to 3 TSan warnings on good code, so a real
 regression could hide in the noise:
 
-- `ProofGatedDeliveryTests` captured a plain `var Bool` in the delivery callback—written on a
-  link thread, read on the test thread. All three occurrences use a lock-guarded `Flag` now, not
-  just the one ThreadSanitizer happened to flag.
+- `ProofGatedDeliveryTests` captured a plain `var Bool` in the delivery callback, written on a
+  link thread and read on the test thread. All three occurrences use a lock-guarded `Flag` now,
+  including the two ThreadSanitizer didn't flag.
 - `PropagationAnnouncePeeringTests` polled `pendingOutbound` from a background thread while the
-  router mutated it under `lock`. The property was the last of the `bugs/055` shape left outside
-  the inventory: every router mutation already held `lock`, and the unguarded piece was the raw
-  `private(set)` getter. It is now private storage behind the same lock-taking snapshot accessor
-  as the other thirty, inventoried and guard-checked. (Internal API only—`pendingOutbound` was
-  never `public`.)
+  router mutated it under `lock`. The property was the last case of `bugs/055` left outside
+  the inventory: every router mutation already held `lock`, but the raw
+  `private(set)` getter didn't. It is now private storage behind the same lock-taking snapshot
+  accessor as the other thirty, inventoried and guard-checked. (`pendingOutbound` was
+  never `public`, so only internal API changes.)
 
-Verified as three complete `swift test --sanitize=thread` runs: **0, 0, 0 warnings** against the
+Three complete `swift test --sanitize=thread` runs reported 0, 0, 0 warnings, against the
 previous release's 2, 3, 2.
 
-## [1.6.0]—shared state stops being public
+## [1.6.0] - shared state stops being public
 
 `bugs/055`. Thirty properties across `LXMRouter` and `LXMPeer` were `public var` over state their
-owner only ever touches under its own lock. Each is now private storage behind a **read-only
-accessor that takes the lock and returns a snapshot**.
+owner only ever touches under its own lock. Each is now private storage behind a read-only
+accessor that takes the lock and returns a snapshot.
 
-**BREAKING, source-level.** Every existing *read* still compiles. Every external *write* is now a
-compile error. There are no consumers of these setters in this repository—verified across
-`RetiOS/`, `NomadNetSwift/` and `LXSTSwift/`—which is what made this the moment to do it.
+**BREAKING, source-level.** Every existing read still compiles. Every external write is now a
+compile error. `RetiOS/`, `NomadNetSwift/` and `LXSTSwift/` use none of these setters.
 
-### The one write Python's consumers actually make
+### The one write Python's consumers make
 
-Python's attributes are writable, so the question that decides whether this is a parity break is
-not whether Python permits a consumer to write these, but whether any Python consumer *does*. Across
-the reference tree—`nomadnet`, `lxmd`, `LXMF`'s own handlers—the answer is **one line**:
+Python's attributes are writable, so this is a parity break only if a Python consumer writes
+them. Across the reference tree (`nomadnet`, `lxmd`, and `LXMF`'s own handlers), one line does:
 NomadNet's peer-list "sync now" action, which sets `peer.next_sync_attempt = time.time()-1` and
 then calls `peer.sync()` on a thread (`nomadnet/ui/textui/Network.py:1818`). Everything else those
 consumers do with a router or a peer is a read, a constructor argument, or a method call.
 
-That capability is preserved as **`LXMPeer.requestImmediateSync()`**—the intent rather than the
-field assignment. It does not start the sync (`sync()` is public, as in Python) and does not clear
-`syncBackoff`, because Python's line does not and a nudge that silently reset the backoff would
-retry a failing peer at the base interval forever. The grace check Python gates the action on reads
-`lastSyncAttempt`, which stays publicly readable.
+`LXMPeer.requestImmediateSync()` replaces that assignment. It doesn't start the sync (`sync()`
+is public, as in Python). It doesn't clear `syncBackoff` either, because Python's line doesn't,
+and resetting the backoff would retry a failing peer at the base interval forever. Python checks
+a grace period before the action, and that check reads `lastSyncAttempt`, which stays publicly
+readable.
 
-### Why it mattered
+### The crashes this prevents
 
-A Swift `Dictionary` write is not atomic. A consumer reading `router.propagationEntries` while the
-router writes does not get a stale value, it gets **SIGSEGV**—reproducibly, without
-ThreadSanitizer, on a partially rehashed table. Python needs none of this: `propagation_entries` is
+A Swift `Dictionary` write isn't atomic. A consumer reading `router.propagationEntries` while the
+router writes gets a SIGSEGV on a partially rehashed table, reproducibly and without
+ThreadSanitizer. In Python, `propagation_entries` is
 a plain public attribute (`LXMRouter.py:222`) and the GIL makes a `dict` get/set atomic. The Swift
-lock is a mechanism divergence, and a `public var` was a hole straight through it.
+port uses a lock in its place, and a `public var` bypassed it.
 
-On `LXMPeer` it was not a hazard awaiting an external consumer—**`LXMRouter` was the consumer.**
+On `LXMPeer`, `LXMRouter` itself was the unsafe consumer.
 It wrote thirteen peer fields from announce and inbound-propagation callback threads with
 `peerLock` not held, while that peer's own `sync()` read seven of them under it. Those are now
-three mutators—`adoptAnnouncedTerms`, `clearSyncBackoff`, `creditInbound`—each taking the lock
+three mutators (`adoptAnnouncedTerms`, `clearSyncBackoff`, `creditInbound`), each taking the lock
 once for the whole set, because nine separate locked setters would leave a peer observable
 half-updated.
 
 `staticPeers` keeps a write path, since it is operator configuration Python takes as a constructor
-argument (`LXMRouter.py:211-219`). What it lost is the unsynchronized one:
+argument (`LXMRouter.py:211-219`). That path is now synchronized:
 `setStaticPeers` / `addStaticPeer` / `removeStaticPeer`.
 
-### Also fixed, found while fixing the above
+### Also fixed
 
 - **`LXMPeer.toBytes()` serialized nine fields outside `peerLock`**, four of them under a comment
-  asserting they had no runtime writer. The comment was load-bearing—it was the reason the reads
-  were unguarded. The router has always been that writer.
+  asserting they had no runtime writer. The router has always been that writer.
 - **`LXMPeer.sync()` read the three announced-term fields outside the lock**, under the same false
   comment.
-- **The re-peering path cleared `syncBackoff` and `nextSyncAttempt` cross-object.** Those are the
-  sync machine's own—`sync()` computes `nextSyncAttempt = now + syncBackoff` under `peerLock`—so
+- **The re-peering path cleared `syncBackoff` and `nextSyncAttempt` cross-object.** `sync()` owns
+  those fields and computes `nextSyncAttempt = now + syncBackoff` under `peerLock`, so
   clearing them from the announce thread could tear that deadline.
 - Two doc comments on `LXMRouter` were swapped: `propagationEntries` was documented as the peer
   table and `peers` as the message store.
 
-### Enforcement, not discipline
+### A test enforces the locking rule
 
-The router already documented this rule in prose, and was breached anyway on the very property the
-comment names. `SharedStateEncapsulationGuardTests` checks it instead, over **both** files under
-one rule: no inventoried property is publicly settable; every `public var` is inventoried or
+The router already documented this rule in a comment, and the property that comment names broke it
+anyway. `SharedStateEncapsulationGuardTests` now checks both files
+for one rule: no inventoried property is publicly settable; every `public var` is inventoried or
 exempt with a stated reason; every computed accessor that reads guarded storage takes the lock; and
 every backing-store access is under the lock or on a named construction path.
 
-592 tests, 0 failures. ThreadSanitizer clean on the propagation-concurrency and snapshot suites.
+592 tests, 0 failures. ThreadSanitizer reports nothing on the propagation-concurrency and
+snapshot suites.
 
-No wire or on-disk format change: `toBytes()` emits the same keys in the same order with the same
-values, and only reads them atomically now.
+The wire and on-disk formats don't change: `toBytes()` emits the same keys in the same order with
+the same values, and now reads them atomically.
 
-## [1.5.0]—a propagation node that pushes
+## [1.5.0] - a propagation node that pushes
 
-The other half of `1.4.0`. That release filled the peer table; this one drains it. **Between two
-Swift nodes, messages now move.**
+`1.4.0` filled the peer table, and this release drains it: messages now move between two Swift
+nodes.
 
 **BREAKING.** The outbound sync machine is no longer public API. `LXMPeer.OfferResponse`,
 `processOfferResponse`, `linkEstablished`, `linkClosed`, `buildOffer` and
 `resourceConcluded(success:dataSizeBytes:)` are gone, and `link`, `lastOffer` and
 `currentlyTransferringMessages` are `private`. They were public, complete, and called only by
-tests—which is exactly how the defect below survived a year of green suites. `sync()` is the
+tests, so the defect below survived a year of green suites. `sync()` is the
 only entry point; `generatePeeringKey()` and `reapStalledSyncLink(maxInactivity:)` are the only
 other non-private symbols on the path, and a test asserts that.
 
@@ -779,10 +775,10 @@ other non-private symbols on the path, and a test asserts that.
 ### Fixed
 
 - **A propagation node could never initiate a sync** (`bugs/054`). `LXMPeer.sync()` opened no
-  link—the code said so in a comment—and `peeringKey` had **no writer anywhere in `Sources/`**,
+  link, and `peeringKey` had no writer anywhere in `Sources/`,
   so `peering_key_ready` was false forever and `sync()` returned at its first guard. A node
-  accepted syncs, served clients and answered offers, but never pushed its store; between two
-  Swift nodes nothing moved at all. Ported from `LXMPeer.py:227-546`: the peering-key generator,
+  accepted syncs, served clients and answered offers, but never pushed its store, so between two
+  Swift nodes nothing moved. Ported from `LXMPeer.py:227-546`: the peering-key generator,
   the re-entrant `sync()` pump, a real `Link`, the offer request, every offer-response branch with
   its side effects, and the resource transfer.
 
@@ -791,37 +787,35 @@ other non-private symbols on the path, and a test asserts that.
 
 - **`getWeight` returned the receive timestamp**, not `priorityWeight * ageWeight * size`
   (`LXMRouter.py:1056-1067`). Offers went out oldest-first regardless of size, and `prioritise()`
-  had no effect on peer sync at all.
+  had no effect on peer sync.
 
 - **A stalled sync link was never collected.** A peer's own link is in neither `directLinks` nor
-  `activePropagationLinks`, and `syncPeers` selects only `state == .idle`—so a peer stalled
+  `activePropagationLinks`, and `syncPeers` selects only `state == .idle`, so a peer stalled
   mid-sync was out of the rotation for the life of the process. `cleanLinks` now reaps it.
 
 - **The peering key was not persisted**, so every restart redid a full proof of work for every
-  peer—minutes each at the default cost of 18—and the node could sync to nobody until it
+  peer, minutes each at the default cost of 18. The node could sync to nobody until it
   finished. `propagation_sync_limit` now also falls back to `propagation_transfer_limit` on
   restore, as the announce path already did.
 
 - **A peer answering `ERROR_NO_IDENTITY` to everything could overflow the stack.** The recovery
-  branch re-identified and re-synced unconditionally. Python has the same shape and only looks
-  bounded because CPython cannot deliver a response from inside `link.request`; over a synchronous
-  transport it is a crash. Re-identify once per link, then give up.
+  branch re-identified and re-synced unconditionally. Python has the same shape, but CPython can't
+  deliver a response from inside `link.request`; over a synchronous
+  transport it is a crash. The port re-identifies once per link, then gives up.
 
-- **Two data races TSan found while every assertion passed.** `peeringKey` and
+- **Two data races**, found by TSan while every assertion passed. `peeringKey` and
   `peeringKeyGenerationsStarted` were written under `peerLock` from the proof-of-work queue and
   read unguarded through their public getters.
 
 ### Deliberate deviations from the reference
 
-Both documented at the code:
-
 - **No blocking path grace.** Python sleeps 7.5 s inside `sync()` and re-checks
   (`LXMPeer.py:298`). That would stall the whole LXMF job loop, whose tick is 4 s, and the 24 s
-  `syncPeers` cadence already exceeds the grace it buys. Strictly slower to notice a new path,
-  never wrong.
+  `syncPeers` cadence already exceeds the grace it buys. The port notices a new path later than
+  Python does, and is otherwise the same.
 - **`ERROR_INVALID_KEY` gets a branch.** Python has none: the integer falls into
   `for transient_id in response`, raises, and lands in the except at `:482-490`, which resets
-  without touching the messages—so the refused key is re-offered unchanged forever. Here the key
+  without touching the messages, so the refused key is re-offered unchanged forever. Here the key
   is discarded and rebuilt, and the offered messages stay unhandled.
 - **Single-flight key generation.** Python starts a daemon thread per postponed pass, all
   serialising through a multi-second proof of work.
@@ -835,80 +829,76 @@ Both documented at the code:
   writes. TSan-proven. Reading through `peerEntry` / `peerEntryExists` is safe; the fix needs 41
   source uses and 33 test sites moved and is its own change.
 - The propagation-throttle interop cell is still deferred: exercising `ERROR_THROTTLED` end to end
-  needs the tri-test node contract to expose per-node stamp costs on both the Python and Swift
-  sides, which neither does today.
+  needs the tri-test node contract to expose per-node stamp costs, which neither the Python nor
+  the Swift side does today.
 
 ### Testing
 
 571 tests, 0 failures (from 531). `swift test --sanitize=thread --filter PeerOutboundSync`: 0
-races. Every step was verified red first by a named mutation—deleting the `Link.initiate` call
+races. A named mutation verified each step red first: deleting the `Link.initiate` call
 fails 14 tests; writing `state` after the callouts fails 4; stripping the propagation stamp before
 sending fails 6.
 
-The first **captured Python vectors** in this package (`PythonPeeringVectors`): the peering
-workblock is built identically by this package's generator and its validator, so a divergence from
-the reference is invisible to every Swift-only test and surfaces only as `ERROR_INVALID_KEY` from
+`PythonPeeringVectors` holds this package's first captured Python vectors. This package's
+generator and validator build the peering workblock identically, so a divergence from
+the reference is invisible to every Swift-only test and shows up only as `ERROR_INVALID_KEY` from
 a Python peer, with nothing the sender can log.
 
-tri-test gains `test_a_message_uploaded_to_the_swift_node_reaches_the_python_one`—a real Python
-propagation node validating a peering key a Swift node generated, then receiving the resource it
+tri-test gains `test_a_message_uploaded_to_the_swift_node_reaches_the_python_one`: a real Python
+propagation node validates a peering key a Swift node generated, then receives the resource it
 ships. It XFAILs strictly against 1.4.0.
 
-## [1.4.0]—a propagation node that actually peers
+## [1.4.0] - a propagation node that actually peers
 
 **Requires ReticulumSwift 1.9.0.** A propagation node peers off the announces it hears, and before
-1.9.0 a node also heard its own—so it peered with itself (`ReticulumSwift bugs/047`).
+1.9.0 a node also heard its own, so it peered with itself (`ReticulumSwift bugs/047`).
 
-**BREAKING.** Three changes, all of them deliberate:
+**BREAKING.** Three deliberate changes:
 
-- `LXMRouter.addPeer` and `removePeer` are now **internal**. `peer(destinationHash:timestamp:…)`
+- `LXMRouter.addPeer` and `removePeer` are now internal. `peer(destinationHash:timestamp:…)`
   and `unpeer(destinationHash:timestamp:)` are the public construction and removal points, because
-  they are where the reference's peering conditions live—the peering-cost ceiling, the `maxPeers`
+  they enforce the reference's peering conditions: the peering-cost ceiling, the `maxPeers`
   bound and the peering timebase. A caller that reached `addPeer` directly bypassed all three.
 - `LXMRouter.peerDistributionQueue` is now `[(transientID: Data, fromPeer: LXMPeer?)]`.
 - **An existing node with more peers than `maxPeers` rotates down to the bound on first run.**
   There was no bound before, so a long-running node may hold more than 20 peers; rotation drops the
-  worst-performing ones over successive passes. This is the intended behaviour and not data loss—the
+  worst-performing ones over successive passes. No data is lost, because the
   messages stay in the store.
 
 ### What still does not work
 
-Stated plainly, because the peer table this release fills is real and only half the machinery
-drains it: **a node built on this port still cannot INITIATE a sync.** `LXMPeer.sync()` opens no
+**A node built on this port still can't initiate a sync.** `LXMPeer.sync()` opens no
 link, no peering key is ever generated, and `buildOffer` / `linkEstablished` /
 `processOfferResponse` / `resourceConcluded` have no production callers. A node accepts syncs,
-serves clients and answers offers correctly; it does not push its store to its peers. That is
-`bugs/054` and the next release's work.
-
-So: this release makes a node a correct *participant* in a propagation mesh in the receive
-direction, and an accurate advertiser of itself. It does not yet make it a full peer.
+serves clients, answers offers and advertises itself correctly, but it doesn't push its store to
+its peers. That is `bugs/054` and the next release's work.
 
 ### Fixed
 
 - **A node never peered with anyone** (`bugs/042`). `addPeer` had zero call sites outside its own
-  tests, anywhere in the tree. `autopeer` and `autopeer_maxdepth` existed only as lines inside an
-  example-configuration *string*. Autopeering now happens on the incoming-sync path
+  tests. `autopeer` and `autopeer_maxdepth` existed only as lines inside an
+  example-configuration string. Autopeering now happens on the incoming-sync path
   (`LXMRouter.py:2366-2375`).
 
 - **A node ignored every announce it heard** (`bugs/046`). The reference peers on two paths, and
-  the port had only the reactive one. Reactive peering cannot start on its own—peering is what
-  causes a sync, and a sync is what causes reactive peering—so two nodes built on this port sat
+  the port had only the reactive one. Reactive peering can't start on its own, because peering
+  causes a sync and a sync causes reactive peering. Two nodes built on this port sat
   with empty tables waiting for each other, and everything `bugs/042` fixed was unreachable
-  between them. Both registered handlers now reach one router method carrying `Handlers.py:41-99`
-  whole: the outbound-PN trigger, autopeering with its path-response and depth gates, static-peer
+  between them. Both registered handlers now reach one router method, a full port of
+  `Handlers.py:41-99`: the outbound-PN trigger, autopeering with its path-response and depth gates, static-peer
   refresh, and unpeering a node that moves out of range or says it has stopped propagating.
 
 - **The advertised costs defaulted to zero, which no Python peer can satisfy** (`bugs/048`). A zero
-  peering cost is not "no proof of work required"—`peering_key_ready` opens with
-  `if not self.peering_cost: return False` (`LXMPeer.py:228`), so a node advertising 0 is one every
-  Python peer postpones syncing to, forever, with no error on either side. Now `PEERING_COST = 18`,
+  peering cost doesn't mean "no proof of work required": `peering_key_ready` opens with
+  `if not self.peering_cost: return False` (`LXMPeer.py:228`), so every Python peer postpones
+  syncing to a node advertising 0, forever, with no error on either side. Now `PEERING_COST = 18`,
   `PROPAGATION_COST = 16` with the `PROPAGATION_COST_MIN = 13` floor on the initialiser argument,
   and `PROPAGATION_COST_FLEX = 3`.
 
 - **A peer was offered back the messages it had just sent** (`bugs/049`). The distribution queue
-  carried no origin. Threading it through was not sufficient on its own: `addToMessageStore` was
-  constructing every entry with `unhandledPeers: Array(peers.keys)`, so the store was the *first*
-  writer of the unhandled set and the exclusion had nothing left to exclude. The reference builds
+  carried no origin. `addToMessageStore` also
+  constructed every entry with `unhandledPeers: Array(peers.keys)`, so the store wrote the
+  unhandled set first and the exclusion had nothing left to exclude. The reference builds
   the entry empty (`LXMRouter.py:2518`) and lets the distribution flush be the only writer; it is
   the only writer here now. Peering also moved before ingest, as in the reference, because
   `from_peer` can only exclude a peer that exists by the time its messages are stored.
@@ -916,18 +906,18 @@ direction, and an accurate advertiser of itself. It does not yet make it a full 
 - **A brand-new peer was seeded with the entire message store** (`bugs/050`). Python's `peer()`
   seeds nothing; `unhandled_messages` is derived from the store's per-entry lists, so a new peer
   starts empty and receives only what arrives after peering. A node holding 5,000 messages that
-  autopeered with a remote used to offer it all 5,001 on the next pass—including the message that
+  autopeered with a remote used to offer it all 5,001 on the next pass, including the message that
   remote had just uploaded.
 
 - **A configured static peering never happened** (`bugs/051`). `staticPeers` was a set that
   rotation and sync selection filtered against and nothing ever wrote to: no peer entry, no path
   request, no error. Activation now runs at the end of `enablePropagation` as in the reference, and
-  requests a path for any peer never heard from—one that was offline at startup never announces,
-  so the solicited path response is the only way its terms are learned.
+  requests a path for any peer never heard from. A peer that was offline at startup never announces,
+  so the node learns its terms only from the solicited path response.
 
 - **The peer table was read at startup and never written** (`bugs/052`). `savePeers` was reachable
-  only from `disablePropagation`, which has no caller anywhere in the tree, so the port had a
-  complete reader for a file nothing produced. Lost on every restart: each peer's handled and
+  only from `disablePropagation`, which has no caller, so nothing produced the file the port
+  read. Every restart lost each peer's handled and
   unhandled transient-ID sets, its peering timebase, and its measured transfer rate.
 
 - **Every refusal a peer sent read as "the peer wants nothing"** (`bugs/053`). LXMF error codes are
@@ -950,42 +940,38 @@ direction, and an accurate advertiser of itself. It does not yet make it a full 
   scheduled with a recorded reason (the port generates stamps synchronously and has no queue to
   drain), and `cleanLinks` and `flushQueues` were written for it.
 
-### Added—one recorded divergence
+### Added: one recorded divergence
 
-`savePeers` runs on the job schedule, which the reference does not do—it persists on exit, via
+`savePeers` runs on the job schedule. The reference persists on exit instead, via
 `atexit` and the SIGINT/SIGTERM handlers. That suits a daemon stopped politely; this port's primary
 consumer is an iOS app, terminated without notice and unable to run an exit handler at all.
 `LXMRouter.Job` gains `additionReason`, and a test requires every scheduled routine the reference
-lacks to declare why it is there—a divergence with a recorded reason is a decision, one without
-is a mistake nobody has noticed yet.
+lacks to declare why it is there.
 
-## [1.3.0]—paper messages encrypted, delivery gated on proof
+## [1.3.0] - paper messages encrypted, delivery gated on proof
 
 **Requires ReticulumSwift 1.8.0.** Proof-gated delivery needs link-packet receipts, which do
 not exist before it.
 
-**BREAKING.** Two API changes and one wire-format change, all of them deliberate:
+**BREAKING.** Two API changes and one wire-format change, all deliberate:
 
 - `LXMessage.fromURI(_:)` is now `fromURI(_:destination:)`. There is no key-less form, because
-  the payload after the destination hash is ciphertext—a decoder that appeared to work
-  without a key could only ever report a success it did not achieve.
+  the payload after the destination hash is ciphertext and can't be decoded without a key.
 - `LXMRouter.ingestLXMURI(_:)` returns `Bool` (`@discardableResult`) so a caller can tell a
   delivery from a drop, and throws `noMatchingDeliveryDestination` for a URI addressed
   elsewhere.
-- **Existing Swift-produced paper URIs become unreadable.** That is the point: they were never
-  readable by Python either.
+- **Existing Swift-produced paper URIs become unreadable.** Python could never read them.
 
 ### Fixed
 
 - **Paper messages carried the message in cleartext** (`bugs/026`). Python encrypts the payload
   to the destination identity before base64-encoding it
   (`packed[:16] + destination.encrypt(packed[16:])`, `LXMessage.py:449-451`); this port had no
-  paper branch at all, so `asURI()` and `asQR()` base64-encoded the raw plaintext wire bytes. A
+  paper branch, so `asURI()` and `asQR()` base64-encoded the raw plaintext wire bytes. A
   printed or photographed QR exposed the title, body, fields and sender hash to anyone who read
-  it—on a feature whose entire purpose is to cross a channel the sender does not control—and
-  no Python client could ingest one. `pack()` now builds the paper form and throws
-  `paperMDUExceeded` past `PAPER_MDU` rather than handing back a URI that silently does not fit
-  in a QR code.
+  it, although paper messages exist to cross channels the sender doesn't control. No Python
+  client could ingest one. `pack()` now builds the paper form and throws
+  `paperMDUExceeded` past `PAPER_MDU`, where it used to return a URI too large for a QR code.
 
 - **The paper route bypassed every inbound check** (`bugs/026`). `ingestLXMURI` called the
   application callback directly, so ticket ingest, the ignore list, and duplicate suppression
@@ -994,24 +980,23 @@ not exist before it.
   through the same seam as every other inbound path, with stamp enforcement waived for paper as
   the reference does (`LXMRouter.py:2489`).
 
-- **A message was reported delivered when `send()` returned** (`bugs/014`). Returning from a
-  send call is not evidence of delivery: the packet may be dropped by the very next hop while
-  the sender's screen says it arrived. `.delivered` is now reached only from a validated
+- **A message was reported delivered when `send()` returned** (`bugs/014`), even if the next
+  hop then dropped the packet. `.delivered` is now reached only from a validated
   receiver proof (`LXMessage.py:482-483`, `:563-568`), and the timeout path tears the link down
   and returns the message to `.outbound` for another attempt (`:616-621`).
 
 ### Changed
 
 - **`.delivered` now dwells in `.sending` until the recipient proves receipt, and a retry after
-  a timeout is visible.** This reads as a regression to anyone who has not been told: the
+  a timeout is visible.** This can look like a regression, because the
   checkmark used to appear before anything left the device. `onStateChange` reports every
-  transition so an application can show the dwell and the retry honestly.
+  transition so an application can show the dwell and the retry.
 
-## [1.2.0]—LXMF 1.1.0 parity: inbound resource tracking and live sync progress
+## [1.2.0] - LXMF 1.1.0 parity: inbound resource tracking and live sync progress
 
 **Requires ReticulumSwift 1.5.0.** The inbound registry keys on the resource
 hash reported when a transfer starts, and the sync progress reads a response
-size published mid-transfer—neither exists before 1.5.0. Against an older
+size published mid-transfer. Neither exists before 1.5.0. Against an older
 ReticulumSwift this package still compiles, but the registry collapses every
 concurrent transfer onto one empty key and the transfer size stays nil.
 
@@ -1021,7 +1006,7 @@ concurrent transfer onto one empty key and the transfer size stays nil.
   `cancelInbound(resourceHash:)` and `cancelAllInbound()`, plus the periodic reap
   (Python's `JOB_RESOURCE_INTERVAL = 2`). A large message over a slow multi-hop
   path can take minutes; this lets a UI show what is arriving and lets the user
-  abort something unwanted instead of waiting it out.
+  abort it.
 - **`acknowledgeSyncCompletion(resetState:failureState:)`.** Without it a
   finished sync left its byte count and progress in place, and the next sync
   rendered the previous transfer's size until its first progress callback landed.
@@ -1034,38 +1019,37 @@ concurrent transfer onto one empty key and the transfer size stays nil.
   forever. Python has always written a `{id: timestamp}` dict.
 
   **Storage format change:** the persisted `local_deliveries` file moves from a
-  msgpack array to a msgpack map. Upgrading is safe—a legacy array is stamped
-  as of migration time rather than discarded, because discarding re-delivers
+  msgpack array to a msgpack map. Upgrading is safe: a legacy array is stamped
+  as of migration time, because discarding it would re-deliver
   every message the node has already seen. **Downgrading to 1.1.4 or earlier
   silently wipes the delivered cache and re-delivers everything.**
 - **A pruned propagation-node message was re-ingested** the next time any peer
   offered it. Added the missing `locallyProcessedTransientIDs` tombstone.
 - **Propagation sync progress was only readable after the sync finished.**
-  `propagationTransferSize` was read in the message-get *response* callback,
-  that is, once the transfer had completed—precisely when a progress display no
-  longer needs it. Python attaches `progress_callback=self.message_get_progress`
+  `propagationTransferSize` was read in the message-get response callback,
+  once the transfer had completed. Python attaches `progress_callback=self.message_get_progress`
   to the message-get request and publishes state, progress, and size from there.
 
-## [1.1.0]–[1.1.4]
+## [1.1.0] to [1.1.4]
 
 Released without changelog entries; see the GitHub releases for those tags.
 
-## [1.0.0]—initial public release
+## [1.0.0] - initial public release
 
-First public release of LXMFSwift—a Swift port of
+First public release of LXMFSwift, a Swift port of
 [LXMF](https://github.com/markqvist/LXMF) (the Lightweight Extensible Message
 Format), wire-compatible with the Python reference (LXMF 0.9.9).
 
 ### Highlights
 
-- **LXMessage**—wire-compatible `pack()` / `unpack()`, packed-container format,
+- LXMessage: wire-compatible `pack()` / `unpack()`, packed-container format,
   URI encode/decode, compression, transport-encryption determination, QR delivery.
-- **Stamps & tickets**—proof-of-work stamps (`LXStamper`), ticket-based stamps,
+- Stamps and tickets: proof-of-work stamps (`LXStamper`), ticket-based stamps,
   stamp cost enforcement, and the full ticket lifecycle API.
-- **LXMRouter**—delivery routing across opportunistic, direct, and propagated
+- LXMRouter: delivery routing across opportunistic, direct, and propagated
   methods; announce handling; authentication, priority, and ignore lists;
   outbound queue and message lifecycle (progress / cancel).
-- **Propagation node**—full propagation-node server (peering, sync, offer/get
+- Propagation node: full propagation-node server (peering, sync, offer/get
   protocol) and client-side propagation-node sync.
 
 Covered by 398 unit tests (~77% line coverage). Built on ReticulumSwift 1.0.0.

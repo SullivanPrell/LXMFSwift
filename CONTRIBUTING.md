@@ -1,18 +1,17 @@
 # Contributing to LXMFSwift
 
-LXMFSwift aims for **wire compatibility with Python LXMF**—a message must
+LXMFSwift aims for wire compatibility with Python LXMF. A message must
 round-trip with the reference implementation (<https://github.com/markqvist/LXMF>).
 
 ## Ground rules
 
-- **Test-driven**: failing test first, implement to green, commit. The full
-  `swift test` suite must stay green (no regressions).
-- **Wire format is checked against Python** captured bytes where possible.
-- **Cite the reference.** LXMFSwift is a translation of the Python implementation, not
+- Write a failing test first, implement to green, commit. The full
+  `swift test` suite must stay green.
+- Check the wire format against captured Python bytes where possible.
+- Cite the reference. LXMFSwift is a translation of the Python implementation, not
   a clean-room one. When a change ports Python behavior, its doc comment names the
   Python file and function it translates.
-- **Disclose machine assistance.** If a tool generated part of a change, say so in
-  the pull request and add a `Co-Authored-By` trailer. The pull request's author
+- If a tool generated part of a change, say so in the pull request and add a `Co-Authored-By` trailer. The pull request's author
   answers for all of it.
 
 ## Setup
@@ -23,11 +22,11 @@ cd LXMFSwift
 swift test
 ```
 
-The package builds with Swift 6.0 and later (Xcode 16 or later), which also ships Swift
+The package builds with Swift 6.2 and later (Xcode 26 or later), which also ships Swift
 Testing.
 
 By default the package resolves ReticulumSwift from its published GitHub release.
-To develop both at once, check out ReticulumSwift as a **sibling directory** and
+To develop both at once, check out ReticulumSwift as a sibling directory and
 set the env flag so the local copy is used:
 
 ```

@@ -43,15 +43,15 @@ and send with `.propagated`. To fetch messages parked for you:
 router.requestMessagesFromPropagationNode(identity)   // sync from your propagation node
 ```
 
-LXMFSwift can also **be** a propagation node: enable propagation on the router so
+LXMFSwift can also act as a propagation node. Enable propagation on the router so
 it peers with other nodes and serves the offer/get sync protocol. See
 `LXMPeer` and the propagation APIs on `LXMRouter`.
 
 ## Stamps and tickets
 
-LXMF uses proof-of-work **stamps** to deter spam. A destination can advertise an
+LXMF uses proof-of-work stamps to deter spam. A destination can advertise an
 inbound stamp cost; senders must spend that cost (CPU work) unless they hold a
-**ticket**—a token the recipient issued that lets a sender skip the PoW.
+ticket, a token the recipient issued that lets a sender skip the PoW.
 
 ```swift
 router.setInboundStampCost(8)              // require senders to spend cost 8
@@ -68,25 +68,24 @@ priority and ignore lists (`prioritise`, `ignoreDestination`, …).
 
 ## Messages on disk
 
-`LXMessage` can be serialized to a packed container and restored:
+A message store or inbox survives across launches by serializing each `LXMessage` to a
+packed container and restoring it:
 
 ```swift
 let url = try message.writeToDirectory(messageStoreURL)
 let restored = try LXMessage.unpackFromFile(url)
 ```
 
-This is how a message store / inbox is persisted across launches.
-
 ## Fields and rich content
 
-Beyond `content` and `title`, messages carry typed **fields** (the `Field` enum):
+Beyond `content` and `title`, messages carry typed fields (the `Field` enum):
 attachments, audio (Codec2 / Opus modes), images, renderer hints
 (plain / Micron / Markdown / BBCode), reactions, and more. Set them via the
 `fields: [Int: Any]` parameter on `LXMessage.init`.
 
 ## Interop
 
-Messages produced by LXMFSwift are byte-compatible with Python LXMF, so they
+LXMFSwift's messages are byte-compatible with Python LXMF, so they
 interoperate with Sideband, NomadNet, and any LXMF node. For testing against a
 Python node, see ReticulumSwift's
 [INTEROP guide](https://github.com/SullivanPrell/ReticulumSwift/blob/main/docs/INTEROP.md).
