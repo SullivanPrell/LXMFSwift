@@ -574,14 +574,20 @@ public final class LXMessage: @unchecked Sendable {
     //         propagation_packed = msgpack([time.time(), [lxmf_data]])
     let destLen = LXMessage.destinationLength
     let payloadToEncrypt = Data(wire.dropFirst(destLen))
-    let encryptedPayload = (try? destination.encrypt(payloadToEncrypt)) ?? payloadToEncrypt
-    var lxmfData = destination.hash + encryptedPayload
-    if let stamp = propagationStamp { lxmfData += stamp }
-    self.propagationPacked = MsgPack.encode(
-      .array([
-        .double(ts),
-        .array([.bytes(lxmfData)]),
-      ]))
+    // The form is built for every method, so a failed encryption leaves none rather than a
+    // plaintext one, and raises only when propagation is the desired method, as Python's does.
+    do {
+      var lxmfData = destination.hash + (try destination.encrypt(payloadToEncrypt))
+      if let stamp = propagationStamp { lxmfData += stamp }
+      self.propagationPacked = MsgPack.encode(
+        .array([
+          .double(ts),
+          .array([.bytes(lxmfData)]),
+        ]))
+    } catch {
+      self.propagationPacked = nil
+      if desiredMethod == .propagated { throw error }
+    }
 
     // Paper-delivery wire format. Python: `LXMessage.py:446-458`
     //   encrypted_data = destination.encrypt(packed[DESTINATION_LENGTH:])
@@ -589,9 +595,8 @@ public final class LXMessage: @unchecked Sendable {
     //   raise TypeError if len(paper_packed) > PAPER_MDU
     //
     // Encryption here is not an optimisation—it is the whole point of the paper
-    // representation, which crosses a channel the sender does not control. So unlike
-    // the propagation branch above, a failure to encrypt must not fall back to
-    // plaintext (`bugs/026`).
+    // representation, which crosses a channel the sender does not control, so a failure
+    // to encrypt raises (`bugs/026`).
     if desiredMethod == .paper {
       let paperCiphertext = try destination.encrypt(payloadToEncrypt)
       let paper = destination.hash + paperCiphertext

@@ -5,6 +5,16 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Security: a message whose encryption failed could reach a propagation node in plaintext.**
+  `pack` builds the propagation form for every method and fell back to the unencrypted payload
+  when `encrypt` threw. It now leaves no propagation form, and throws when propagation is the
+  desired method, as Python's `pack` raises (`LXMessage.py:445`).
+- **Setting `storagePath` discarded stamp costs and tickets learned since `init`.** The router
+  hears announces from `init`, and the load replaced its state with the file's. The load now
+  keeps whichever entry is newer.
+
 ## [1.20.1] - builds with ReticulumSwift 1.37.0
 
 LXMFSwift requires ReticulumSwift 1.37.0. LXMFSwift 1.20.0 doesn't compile against it, because
