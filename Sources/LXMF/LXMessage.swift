@@ -632,6 +632,7 @@ public final class LXMessage: @unchecked Sendable {
     case let b as Bool: return .bool(b)
     case let d as Double: return .double(d)
     case let arr as [Any]: return .array(arr.map { msgpackValue($0) })
+    case let value as MsgPack.Value: return value
     default: return .nil
     }
   }
@@ -668,7 +669,8 @@ public final class LXMessage: @unchecked Sendable {
   /// Recursively convert a decoded msgpack value into the loosely typed `Any`
   /// representation that field values use: `Data` for byte blobs, `Int`,
   /// `Bool`, `Double`, `String`, nested `[Any]` arrays (file attachments,
-  /// tickets, etc.), and `[AnyHashable: Any]` maps (reactions, comments).
+  /// tickets, etc.), `[AnyHashable: Any]` maps (reactions, comments), and the
+  /// `MsgPack.Value` itself for an ext value.
   private static func decodeFieldValue(_ v: MsgPack.Value) -> Any {
     switch v {
     case .nil: return NSNull()
@@ -689,6 +691,7 @@ public final class LXMessage: @unchecked Sendable {
         }
       }
       return dict
+    case .ext: return v
     }
   }
 

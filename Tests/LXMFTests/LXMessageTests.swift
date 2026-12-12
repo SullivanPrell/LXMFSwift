@@ -53,6 +53,21 @@ final class LXMessageTests: XCTestCase {
     XCTAssertEqual(decoded.hash, msg.hash)
   }
 
+  /// A field holding a MessagePack ext value, such as the timestamp Python packs for a
+  /// `datetime`, survives a pack and unpack.
+  func testPackUnpackPreservesExtField() throws {
+    let src = try makeDestination(identity: Identity())
+    let dst = try makeDestination(identity: Identity())
+    let timestamp = MsgPack.Value.ext(type: -1, data: Data([0x65, 0x53, 0xF1, 0x00]))
+    let msg = LXMessage(
+      destination: dst, source: src, content: "", title: "", fields: [0x7F: timestamp])
+    try msg.pack()
+
+    let decoded = try LXMessage.unpack(try XCTUnwrap(msg.packed))
+
+    XCTAssertEqual(decoded.fields[0x7F] as? MsgPack.Value, timestamp)
+  }
+
   /// `unpack` must restore the `fields` dictionary, not silently drop it.
   ///
   /// Mirrors Python's `unpack_from_bytes`, which assigns `fields =
