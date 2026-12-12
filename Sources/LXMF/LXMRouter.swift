@@ -5345,7 +5345,8 @@ public final class LXMRouter: @unchecked Sendable {
       }
     }
     lock.lock()
-    outboundStampCosts = loaded
+    // Announces heard before `storagePath` was set are newer than the file.
+    outboundStampCosts.merge(loaded) { $0.time >= $1.time ? $0 : $1 }
     lock.unlock()
     cleanOutboundStampCosts()  // LXMRouter.py:345-346
   }
@@ -5434,9 +5435,10 @@ public final class LXMRouter: @unchecked Sendable {
       }
     }
     lock.lock()
-    outboundTickets = ob
-    inboundTickets = ib
-    lastDeliveries = ld
+    // State learned before `storagePath` was set is kept where it is newer than the file.
+    outboundTickets.merge(ob) { $0.expiry >= $1.expiry ? $0 : $1 }
+    inboundTickets.merge(ib) { current, file in current.merging(file) { max($0, $1) } }
+    lastDeliveries.merge(ld) { max($0, $1) }
     lock.unlock()
   }
 
