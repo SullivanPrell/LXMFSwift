@@ -53,7 +53,7 @@ wrong. Unit tests cover about 77% of lines.
 
 - Swift 6.2+ (Xcode 26+), iOS 18+ / macOS 15+
 - Depends on [ReticulumSwift](https://github.com/SullivanPrell/ReticulumSwift)
-  1.37.0+
+  1.38.0+
 
 ## Installation
 
