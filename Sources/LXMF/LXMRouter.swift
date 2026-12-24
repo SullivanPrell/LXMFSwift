@@ -970,7 +970,7 @@ public final class LXMRouter: @unchecked Sendable {
     // Enable ratchets when a storage path is configured (mirrors Python register() which
     // always calls enable_ratchets with a per-destination file under storagepath/ratchets/).
     if let storagePath {
-      let hexHash = delivery.hash.map { String(format: "%02x", $0) }.joined()
+      let hexHash = delivery.hash.hexString
       let ratchetFile = URL(fileURLWithPath: storagePath)
         .appendingPathComponent("ratchets")
         .appendingPathComponent("\(hexHash).ratchets")
@@ -3793,7 +3793,7 @@ public final class LXMRouter: @unchecked Sendable {
     lock.unlock()
 
     let received = Date().timeIntervalSince1970
-    let hexID = transientID.map { String(format: "%02x", $0) }.joined()
+    let hexID = transientID.hexString
     // LXMF 1.3.0 `LXMRouter.py:2874-2877`.
     let stampValue = Stamps.quantizeCost(stampValue)
     let filename = "\(hexID)_\(received)_\(stampValue)"

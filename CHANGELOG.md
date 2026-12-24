@@ -5,6 +5,10 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Hashes in file names and log lines use ReticulumSwift's `Data.hexString`.
+
 ## [1.20.2] - no plaintext propagation fallback
 
 Requires ReticulumSwift 1.38.0.
