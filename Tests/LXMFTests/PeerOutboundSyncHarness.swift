@@ -39,9 +39,6 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
   /// A's peer entry for B—the one an outbound sync runs against.
   var peerB: LXMPeer { routerA.peers[bPropagationHash]! }
 
-  /// B's peer entry for A, once B has heard A announce.
-  var peerA: LXMPeer? { routerB.peers[aPropagationHash] }
-
   private let tempDir: String
   private unowned let test: XCTestCase
 
@@ -134,13 +131,6 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
       "A must peer with B off the announce before it can sync to it")
     peer.seedSyncState(syncStrategy: defaultSyncStrategy)
     return peer
-  }
-
-  /// Announce A to B, so B can peer back.
-  ///
-  /// Needed only where the test cares about B's peer table.
-  func announceAToB() throws {
-    try announce(routerA, on: transportA)
   }
 
   private func announce(_ router: LXMRouter, on transport: Transport) throws {

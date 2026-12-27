@@ -3655,8 +3655,7 @@ public final class LXMRouter: @unchecked Sendable {
     // A transfer carrying messages whose stamps do not validate costs this node full
     // validation over the whole set, and nothing stops the remote from retrying it at whatever
     // rate it likes. Python throttles the sender and tears the link down
-    // (`LXMRouter.py:2447-2454`); the port could decode `ERROR_THROTTLED` as a client and had
-    // no path that emitted it.
+    // (`LXMRouter.py:2447-2454`).
     let invalidCount = transientList.count - validated.count
     if invalidCount > 0, let sender {
       lock.lock()
@@ -3930,18 +3929,6 @@ public final class LXMRouter: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     unsafePropagationEntries[transientID] = entry
-  }
-
-  /// Insert or remove a peer-table entry.
-  ///
-  /// Passing `nil` removes it.
-  ///
-  /// Prefer `addPeer(destinationHash:)` where the test does not need a pre-built peer object—it
-  /// is the production path and applies the peering conditions this bypasses.
-  func seedPeer(_ destinationHash: Data, _ peer: LXMPeer?) {
-    lock.lock()
-    defer { lock.unlock() }
-    unsafePeers[destinationHash] = peer
   }
 
   /// Mark a sender as having a stamp batch under validation.

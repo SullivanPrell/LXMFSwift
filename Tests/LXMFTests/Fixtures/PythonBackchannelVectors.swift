@@ -34,9 +34,6 @@ enum PythonBackchannelVectors {
   /// `hash_from_name_and_identity("lxmf.delivery", id_a)`: where the receiver files A's link.
   static let deliveryHashA = "fae321c442e3c9bdcd7a3e79d850e03c"
 
-  /// `hash_from_name_and_identity("lxmf.delivery", id_b)`.
-  static let deliveryHashB = "cf0b2a4a8d2a0b6978b71290da7cc80e"
-
   /// Identifications on one link after one, and after two, delivered DIRECT messages.
   static let identificationsAfterFirstDelivery = 1
   static let identificationsAfterSecondDelivery = 1
