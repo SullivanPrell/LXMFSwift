@@ -988,7 +988,7 @@ extension LXMessage: CustomStringConvertible {
   /// Textual description of the message.
   public var description: String {
     if let h = hash {
-      return "<LXMessage \(h.map { String(format: "%02x", $0) }.joined())>"
+      return "<LXMessage \(h.hexString)>"
     }
     return "<LXMessage>"
   }
@@ -1412,13 +1412,13 @@ extension LXMessage {
   public func writeToDirectory(_ directory: URL) throws -> URL? {
     let containerData = try packedContainer()
     guard let h = hash else { return nil }
-    let name = h.map { String(format: "%02x", $0) }.joined()
+    let name = h.hexString
     let fileURL = directory.appendingPathComponent(name)
     // Tmp filename: include PID and 8 random bytes so two concurrent writes
     // to the same hash (for example, from different threads or processes) cannot
     // collide. Mirrors Python's `write_to_directory` tmp name in LXMF
     // commit 5be161c: `name + ".tmp." + pid + "." + hex(urandom(8))`.
-    let rndHex = SecureRandom.bytes(8).map { String(format: "%02x", $0) }.joined()
+    let rndHex = SecureRandom.bytes(8).hexString
     let tmpURL = directory.appendingPathComponent(
       "\(name).tmp.\(ProcessInfo.processInfo.processIdentifier).\(rndHex)"
     )
