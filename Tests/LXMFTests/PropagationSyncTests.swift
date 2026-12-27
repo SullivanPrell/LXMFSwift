@@ -13,22 +13,19 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/020`—the client sync state machine's answer to its link closing.
+/// The client sync state machine's answer to its link closing.
 ///
 /// Python maps a closed outbound propagation link onto the sync state machine in `clean_links`
-/// (`LXMRouter.py:991-1000`): `PR_COMPLETE` acknowledges to idle, anything before
-/// `PR_LINK_ESTABLISHED` fails as `PR_LINK_FAILED`, anything between established and complete
-/// fails as `PR_TRANSFER_FAILED`—all through `acknowledge_sync_completion` (`:1656`). The port
-/// had none of it: `onClosed` cleared the link reference and left `propagationTransferState`
-/// wherever it was, so "Sync Now" against an unreachable node spun for the lifetime of the
-/// process (`RetiOS` polls that state and exits only on `.done` or `.failed`).
+/// (`LXMRouter.py:991-1000`), through `acknowledge_sync_completion` (`:1656`): `PR_COMPLETE` goes
+/// to idle, anything before `PR_LINK_ESTABLISHED` fails as `PR_LINK_FAILED`, and anything between
+/// established and complete fails as `PR_TRANSFER_FAILED`. An app polls that state until it reads
+/// `.done` or `.failed`, so a closure that isn't mapped would leave it waiting forever.
 ///
-/// `LXMPropagationSyncTests` covers a dozen **response-level** failures; the hole was the
-/// **link-level** one—the case a real user hits first.
+/// `LXMPropagationSyncTests` covers the response-level failures.
 ///
-/// The wire is the synchronous `PeerSyncLoopInterface`, so every stage of a sync completes
-/// inside the call that starts it; parking the machine at a chosen pre-close state is done by
-/// dropping packets, not by assigning states—an assigned state would test the assignment.
+/// The wire is the synchronous `PeerSyncLoopInterface`, so every stage of a sync completes inside
+/// the call that starts it. The tests park the machine at a chosen state by dropping packets, not
+/// by assigning the state.
 final class PropagationSyncTests: XCTestCase {
 
   private var tempDir: String!
@@ -162,14 +159,11 @@ final class PropagationSyncTests: XCTestCase {
     XCTAssertNil(net.routerA.outboundPropagationLink)
   }
 
-  /// Negative control for the two failure tests: a *deliberate* cancel must stay `.idle` when
-  /// its own teardown's `onClosed` fires afterwards.
+  /// A deliberate cancel must stay `.idle` when its own teardown's `onClosed` fires afterwards.
   ///
-  /// The reference gets this for free because
-  /// `cancel_propagation_node_requests` clears the link reference *before* tearing down, so
-  /// `clean_links` finds nothing to map—the port's closure handler must keep that guard.
-  /// (Passes before the fix too, because the unfixed handler does nothing at all; it is
-  /// meaningful only beside the failure tests above, and pins the guard once they are green.)
+  /// `cancel_propagation_node_requests` clears the link reference before tearing down, so
+  /// `clean_links` finds nothing to map. The closure handler must keep that guard. This is the
+  /// negative control for the two failure tests, and means nothing without them.
   func testCancelDoesNotReadAsFailure() throws {
     try makeClient()
     net.interfaceA.isBlackholed = true
@@ -187,10 +181,9 @@ final class PropagationSyncTests: XCTestCase {
         + "a failure")
   }
 
-  /// The periodic safety net, Python's letter: `clean_links` itself maps a closed outbound
-  /// link even when the closure callback never ran—here because something clobbered
-  /// `onClosed`, which is exactly how the neighbouring defect in `bugs/021` (an unchained
-  /// handler) would present.
+  /// `clean_links` maps a closed outbound link even when the closure callback never ran.
+  ///
+  /// Here something replaced `onClosed`.
   func testCleanLinksMapsAClosedOutboundLinkTheCallbackMissed() throws {
     try makeClient()
     net.interfaceB.dropOutbound = { $0.packetType != .proof }

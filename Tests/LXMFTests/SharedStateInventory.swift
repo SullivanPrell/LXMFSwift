@@ -12,35 +12,24 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/055`, step 1—the authoritative list of lock-guarded shared state.
+/// The list of lock-guarded shared state.
 ///
-/// Every later task in this change works from these lists, and the structural guard test
-/// (`SharedStateEncapsulationGuardTests`) enforces the rule over exactly this set. So the list
-/// itself has to be checked, not asserted: a name that is in the inventory but is *not* actually
-/// lock-protected would make the guard demand encapsulation for no reason, and a name that is
-/// missing is a property the guard never looks at.
+/// `SharedStateEncapsulationGuardTests` enforces its rule over exactly this set, and checks the
+/// list itself. A name listed here that isn't lock-protected would demand encapsulation for no
+/// reason, and a missing name is a property the guard never looks at. The check derives lock state
+/// from the source with brace-depth tracking (see `isUnderLock`).
 ///
-/// The survey that sized this change used a 25-line proximity heuristic over `grep` output. That
-/// is fine for sizing and useless as a specification—it produced four false "unguarded" verdicts
-/// on `LXMRouter` alone, every one of them a same-line `lock.lock(); x = y; lock.unlock()` or a
-/// release on an early return inside a nested block. The check below re-derives lock state from the
-/// source with brace-depth tracking (see `isUnderLock`).
-///
-/// ## The criterion: *accessed* under the lock, not *mutated* under it
+/// ## The criterion: accessed under the lock
 ///
 /// "Mutated under the lock" is too narrow. `LXMRouter.staticPeers` and `LXMPeer.syncStrategy` are
-/// read under their owner's lock on every use and written only by consumers—so a consumer write
-/// races an owner read while the property has no under-lock mutation at all. Reading it under the
-/// lock is the owner declaring it lock-protected state, and that is the criterion.
+/// read under their owner's lock on every use and written only by consumers, so a consumer write
+/// would race an owner read.
 enum SharedStateInventory {
 
   /// One inventoried property, and what it holds.
   ///
-  /// Deliberately carries **no line numbers**. The first version cited a declaration line and a
-  /// locked-access line per entry, and every edit in this change shifted them—the citations
-  /// were breaking faster than the thing they documented. The invariant is "the owner accesses
-  /// this under its lock *somewhere*", so the check searches for that rather than trusting a
-  /// coordinate. `note` is for the reader and is never asserted.
+  /// It carries no line numbers, because every edit shifts them. The check searches the source for
+  /// an access under the owner's lock. `note` is for the reader and is never asserted.
   struct Entry {
     let name: String
     let note: String
@@ -67,7 +56,7 @@ enum SharedStateInventory {
     Entry("maxPeers", "peer-table bound; configuration, but read under the lock at both use sites"),
     Entry(
       "pendingOutbound",
-      "the outbound delivery queue; mutated under the lock on the send, process and cancel paths (bugs/056)"
+      "the outbound delivery queue; mutated under the lock on the send, process and cancel paths"
     ),
     Entry(
       "outboundPropagationNode",
@@ -103,51 +92,11 @@ enum SharedStateInventory {
     Entry("offered", "count of messages offered"),
     Entry("outgoing", "count of messages sent"),
     Entry("txBytes", "bytes sent"),
-    Entry("incoming", "count of messages received; see peerCrossObjectWrites"),
-    Entry("rxBytes", "bytes received; see peerCrossObjectWrites"),
-    Entry("metadata", "announced metadata; see peerCrossObjectWrites"),
-    Entry("peeringTimebase", "announced timebase; see peerCrossObjectWrites"),
+    Entry("incoming", "count of messages received"),
+    Entry("rxBytes", "bytes received"),
+    Entry("metadata", "announced metadata"),
+    Entry("peeringTimebase", "announced timebase"),
   ]
-
-  /// A peer property the **router** writes directly, from a callback thread, without holding
-  /// `peerLock`.
-  ///
-  /// This is the live defect, not a latent hazard: `LXMRouter.swift:2614-2623` writes nine peer
-  /// fields from the announce-callback thread while the peer's own `sync()` reads seven of them
-  /// under `peerLock`, and `:2262-2263` increments two more on the inbound propagation path.
-  ///
-  /// The assertion over this list is **inverted**—it proves the router's writes are
-  /// unsynchronized rather than pretending they are not. Task 4.3 replaces them with
-  /// `peerLock`-taking mutators, at which point the router stops naming these properties at all
-  /// and the test says so; emptying this list is 4.3's completion criterion.
-  ///
-  /// These names are also in `peer`: they became `peerLock`-accessed the moment the seeding API
-  /// landed, which is why the check below is about the router's side and not the peer's. The two
-  /// lists overlap by design—this one annotates a subset of `peer` rather than partitioning it.
-  struct CrossObjectWrite {
-    let name: String
-    let note: String
-
-    init(_ name: String, _ note: String) {
-      self.name = name
-      self.note = note
-    }
-  }
-
-  /// **Empty, and that is the result.
-  ///
-  /// ** Task 4.3 replaced all thirteen cross-object writes with
-  /// three `peerLock`-taking mutators—`adoptAnnouncedTerms`, `clearSyncBackoff`,
-  /// `creditInbound`—so the router no longer names any peer property on the left of an
-  /// assignment.
-  ///
-  /// The list is kept rather than deleted because it is where a future regression would be
-  /// recorded. It is **not** enforced against the source: the compiler enforces it, because every
-  /// peer property is now a get-only accessor and a direct router write does not build. An
-  /// earlier revision of this comment claimed the test below scanned the source, which
-  /// contradicted the test's own docstring—the scan was tried, produced five false positives on
-  /// `LXMessage.state` and `LXMRouter.peeringCost`, and was removed.
-  static let peerCrossObjectWrites: [CrossObjectWrite] = []
 }
 
 // MARK: - Source access and lock-state derivation
@@ -326,9 +275,8 @@ final class SharedStateInventoryTests: XCTestCase {
       XCTAssertFalse(
         o.entries.isEmpty,
         """
-        the \(o.label) inventory is empty. Every later task in bugs/055 works \
-        from this list and the structural guard test enforces the rule over \
-        exactly this set — an empty inventory means the guard passes vacuously.
+        the \(o.label) inventory is empty. The structural guard test enforces the \
+        rule over exactly this set, so an empty inventory passes vacuously.
         """)
 
       let lines = try SharedStateInventory.sourceLines(o.file)
@@ -353,34 +301,9 @@ final class SharedStateInventoryTests: XCTestCase {
     }
   }
 
-  /// The router must not write any peer property directly.
-  ///
-  /// This started as an inverted assertion: thirteen entries proving the writes were
-  /// unsynchronized. Task 4.3 replaced all of them with three `peerLock`-taking mutators—`adoptAnnouncedTerms`,
-  /// `clearSyncBackoff`, `creditInbound`—so the list is empty.
-  ///
-  /// **The compiler is the enforcement, not this test.** Every peer property in the inventory is
-  /// now a get-only computed accessor, so `peer.alive = true` from `LXMRouter` does not build.
-  /// That is a stronger guarantee than any assertion here could give, and it is why this does
-  /// not scan the source: a name-based scan cannot tell `LXMPeer.state` from `LXMessage.state`
-  /// or `LXMRouter.peeringCost`, and the version that tried reported five false positives on
-  /// exactly those collisions. What keeps the compiler's guarantee true over time is
-  /// `SharedStateEncapsulationGuardTests`, which fails if any inventoried property regains a
-  /// public setter.
-  func testTheRouterMakesNoUnsynchronizedPeerWrites() {
-    XCTAssertTrue(
-      SharedStateInventory.peerCrossObjectWrites.isEmpty,
-      """
-      \(SharedStateInventory.peerCrossObjectWrites.map(\.name)) are still listed \
-      as cross-object writes. Either route them through a `peerLock`-taking \
-      mutator on `LXMPeer` and empty this list, or say here why they cannot be.
-      """)
-  }
-
   func testTheInventoriesAreDisjointAndDuplicateFree() {
     let routerNames = Set(SharedStateInventory.router.map(\.name))
     let peerNames = Set(SharedStateInventory.peer.map(\.name))
-    let crossNames = Set(SharedStateInventory.peerCrossObjectWrites.map(\.name))
 
     XCTAssertTrue(
       routerNames.intersection(peerNames).isEmpty,
@@ -389,22 +312,10 @@ final class SharedStateInventoryTests: XCTestCase {
       inventories. The two owners have different locks; a name in both means the \
       guard cannot tell which lock a violation is about.
       """)
-    // Vacuously true while the cross-object list is empty; meaningful again if one returns.
-    XCTAssertTrue(
-      crossNames.isSubset(of: peerNames),
-      """
-      \(crossNames.subtracting(peerNames).sorted()) is listed as a cross-object \
-      write but is not in the peer inventory. The cross-object list annotates a \
-      subset of `peer`; a name in one and not the other means the guard test will \
-      not cover it.
-      """)
 
     XCTAssertEqual(
       SharedStateInventory.router.count, routerNames.count, "duplicate in router inventory")
     XCTAssertEqual(SharedStateInventory.peer.count, peerNames.count, "duplicate in peer inventory")
-    XCTAssertEqual(
-      SharedStateInventory.peerCrossObjectWrites.count, crossNames.count,
-      "duplicate in cross-object inventory")
   }
 
   /// Pins the derivation itself. `isUnderLock` is the only reason to believe any of the above,

@@ -13,21 +13,16 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/042`—a propagation node acquires peers from the syncs it receives.
+/// A propagation node acquires peers from the syncs it receives.
 ///
-/// Python peers on the incoming-sync path (`LXMF/LXMRouter.py:2366-2375`): on concluding a
-/// propagation transfer from a remote it does not already know, it recalls that remote's announce
-/// data and, if the data says "propagation node", autopeering is on and the remote is within
-/// `autopeer_maxdepth` hops, it peers.
+/// Python peers on the incoming-sync path (`LXMF/LXMRouter.py:2366-2375`). On concluding a
+/// propagation transfer from a remote it doesn't know, it recalls that remote's announce data. If
+/// the data says "propagation node", autopeering is on and the remote is within `autopeer_maxdepth`
+/// hops, it peers.
 ///
-/// **Nothing in this file calls `addPeer`.** That is the point. Every existing peer test in the
-/// package constructs its peers by hand (`LXMPropagationNodeTests.swift:289,297-298,314,322,354`),
-/// which is why "no code path in `Sources/` creates a peer" was invisible for the life of the port
-///—a suite that builds the state under test cannot observe that production never builds it.
-///
-/// The upload goes through the real `Link` → `ResourceTransfer` → `onResourceConcluded` wiring
-/// rather than calling the router's ingest method directly, so the seam these tests depend on (the
-/// concluding link reaching the router, design D1) is exercised as production uses it.
+/// Nothing in this file calls `addPeer`: a suite that builds its own peers can't show that
+/// production never creates one. The upload goes through `Link`, `ResourceTransfer` and
+/// `onResourceConcluded` as in production, so the concluding link reaches the router.
 final class PropagationPeeringTests: XCTestCase {
 
   private var tempDir: String!
@@ -46,7 +41,7 @@ final class PropagationPeeringTests: XCTestCase {
     super.tearDown()
   }
 
-  // MARK: - The defect
+  // MARK: - Peering on an incoming sync
 
   func testAnIncomingSyncFromAPropagationNodeCreatesAPeer() throws {
     let net = try makeNodeAndRemote()
@@ -60,7 +55,7 @@ final class PropagationPeeringTests: XCTestCase {
     // "did not peer" about a broken harness.
     XCTAssertFalse(
       net.router.propagationEntries.isEmpty,
-      "the upload did not reach the node's store — the harness, not the defect",
+      "the upload did not reach the node's store — a harness failure",
       file: #filePath, line: #line)
 
     XCTAssertNotNil(
@@ -74,9 +69,8 @@ final class PropagationPeeringTests: XCTestCase {
   }
 
   // MARK: - The gates
-  //
-  // Each of these fails against 1.4's implementation with only its own gate removed—not
-  // against the pre-fix tree, where all three pass because no peer is ever created and a gate
+  // Check each of these with only its own gate removed. All three pass when no peer is ever
+  // created, so they don't prove a gate on their own.
   // that is present but never consulted would look identical to one that works.
 
   func testARemoteThatIsNotAPropagationNodeIsNotPeeredWith() throws {
@@ -122,7 +116,7 @@ final class PropagationPeeringTests: XCTestCase {
       net.router.peers[net.remotePropagationHash],
       """
       autopeering is off and the node peered anyway — the setting the port \
-      documents in its own example configuration is not being read (bugs/042).
+      documents in its own example configuration is not being read.
       """)
   }
 

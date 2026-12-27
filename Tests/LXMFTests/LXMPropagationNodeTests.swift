@@ -301,13 +301,11 @@ final class LXMPropagationNodeTests: XCTestCase {
     XCTAssertEqual(router.peers.count, 1)
   }
 
-  /// Inverted 2026-07-31: this asserted that a new peer is seeded with the whole store, which
-  /// is a divergence, not a requirement.
+  /// A new peer isn't seeded with the existing store.
   ///
-  /// Python's `peer()` constructs the peer, sets its
-  /// advertised terms and stops (`LXMRouter.py:2032-2045`); `unhandled_messages` is derived from
-  /// the store's per-entry peer lists (`LXMPeer.py:583-588`), and a peer created now appears in
-  /// none of them. See `swift_devel/bugs/050` for what the back-fill cost.
+  /// Python's `peer()` constructs the peer, sets its advertised terms and stops
+  /// (`LXMRouter.py:2032-2045`). `unhandled_messages` is derived from the store's per-entry peer
+  /// lists (`LXMPeer.py:583-588`), and a new peer appears in none of them.
   func testAddPeerDoesNotSeedTheExistingStore() throws {
     let router = makeRouter()
     try router.enablePropagation(storagePath: tempDir)
@@ -640,11 +638,8 @@ final class LXMPropagationNodeTests: XCTestCase {
 
   // MARK: - syncPeers
   //
-  // Selection, the unreachability cull and the pool live in `PeerSyncSelectionTests`. What is
-  // left here is the one thing that is about *this* suite's subject: a router that is not a
-  // propagation node does nothing at all. That used to be the whole of `syncPeers`' behavioural
-  // coverage, and because it returns at the routine's first guard it could not observe anything
-  // the routine did—`swift_devel/bugs/045` sat behind it.
+  // `PeerSyncSelectionTests` covers selection, the unreachability cull and the pool. This suite
+  // covers one case: a router that isn't a propagation node does nothing.
 
   func testSyncPeersDoesNothingWhenNotAPropagationNode() {
     let router = makeRouter()
@@ -715,8 +710,7 @@ final class LXMPropagationNodeTests: XCTestCase {
     XCTAssertEqual(router.getStampValue(transientID: tid), 13)
   }
 
-  /// `priorityWeight * ageWeight * size` (`LXMRouter.py:1056-1067`)—not `received`, which is
-  /// what this returned and what this test used to assert.
+  /// The weight is `priorityWeight * ageWeight * size` (`LXMRouter.py:1056-1067`).
   func testGetWeightIsPriorityTimesAgeTimesSize() {
     let router = makeRouter()
     let now = Date().timeIntervalSince1970

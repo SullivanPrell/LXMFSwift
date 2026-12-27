@@ -68,13 +68,11 @@ final class LXMessageTests: XCTestCase {
     XCTAssertEqual(decoded.fields[0x7F] as? MsgPack.Value, timestamp)
   }
 
-  /// `unpack` must restore the `fields` dictionary, not silently drop it.
+  /// `unpack` must restore the `fields` dictionary.
   ///
-  /// Mirrors Python's `unpack_from_bytes`, which assigns `fields =
-  /// unpacked_payload[3]`. Regression guard: the inbound init defaults
-  /// `fields` to empty, so before the fix every received message lost all of
-  /// its fields (attachments, telemetry, tickets, reactions, …). The plain
-  /// `testPackUnpackRoundTrip` uses no fields, which is why this was missed.
+  /// Mirrors Python's `unpack_from_bytes`, which assigns `fields = unpacked_payload[3]`. The
+  /// inbound init defaults `fields` to empty, so a missing assignment loses every attachment,
+  /// ticket and reaction. `testPackUnpackRoundTrip` uses no fields and can't show it.
   func testPackUnpackPreservesFields() throws {
     let srcIdentity = Identity()
     let dstIdentity = Identity()

@@ -13,22 +13,16 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/044`—a node throttles a remote that sends messages with invalid stamps, and
-/// says so on the wire.
+/// A node throttles a remote that sends messages with invalid stamps, and says so on the wire.
 ///
 /// Python sets the throttle for `PN_STAMP_THROTTLE` (180 s) when a transfer contains any
-/// invalid-stamp message and tears the link down (`LXMRouter.py:2447-2454`); checks it at the top
-/// of the offer handler and answers `ERROR_THROTTLED` while it holds (`:2285-2290`); and expires
-/// entries on the job loop (`:1136-1142`).
+/// invalid-stamp message, and tears the link down (`LXMRouter.py:2447-2454`). It checks the
+/// throttle at the top of the offer handler and answers `ERROR_THROTTLED` while it holds
+/// (`:2285-2290`), and expires entries on the job loop (`:1136-1142`).
 ///
-/// The port already decodes that error as a *client* (`LXMPeer.swift:58,692`) and has no path that
-/// emits it, so the divergence is one-sided and silent: a Python node answers a misconfigured
-/// client with an actionable refusal, and this port answers with an ordinary acceptance.
-///
-/// Everything here drives the real registered request handler over a real link, rather than calling
-/// the router's methods—the throttle is keyed by the remote's *propagation destination* hash
-/// (`:2269-2270`), which cannot be derived from the identity hash the internal handler was being
-/// given, so a test that called it directly would be testing a different question.
+/// Everything here drives the registered request handler over a link. The throttle is keyed by the
+/// hash of the remote's propagation destination (`:2269-2270`), which can't be derived from an
+/// identity hash, so calling the handler directly would test something else.
 final class PropagationThrottleTests: XCTestCase {
 
   private var tempDir: String!

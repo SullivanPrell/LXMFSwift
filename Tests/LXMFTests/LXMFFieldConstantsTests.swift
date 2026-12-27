@@ -12,7 +12,7 @@ import XCTest
 
 @testable import LXMF
 
-/// Tests for new LXMF field constants added in the 2026-05-24 LXMF.py update.
+/// Tests for the LXMF field constants.
 final class LXMFFieldConstantsTests: XCTestCase {
 
   // MARK: - New field IDs (Python: FIELD_REPLY_TO=0x30 … FIELD_CONTINUATION=0x42)

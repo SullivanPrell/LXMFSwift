@@ -13,18 +13,15 @@ import XCTest
 
 @testable import LXMF
 
-/// Two real propagation nodes on one synchronous wire, for `swift_devel/bugs/054`.
+/// Two real propagation nodes on one synchronous wire.
 ///
-/// **The observable is always B's message store**, never A's `state`. That is the whole point of
-/// this file: the defect it exists to catch is a machine that sets its own state variables and
-/// never puts a byte on the wire, and `state == .linkEstablishing` is exactly what the stub
-/// already did. A test that asserts A's state cannot tell the two apart.
+/// Assert on B's message store, never on A's `state`. A machine that sets its own state variables
+/// and never puts a byte on the wire still reaches `.linkEstablishing`.
 ///
-/// The wire is `PeerSyncLoopInterface`, which delivers on the caller's thread. That is deliberate:
-/// it means the entire outbound machine—dial, identify, offer, response, resource, teardown—can
-/// complete *inside* `Link.initiate`, and any state write placed after a callout stomps a
-/// later transition. Over a real network the same code works either way, so a synchronous wire is
-/// the only cheap way to observe the ordering bug at all.
+/// The wire is `PeerSyncLoopInterface`, which delivers on the caller's thread. The entire outbound
+/// exchange (dial, identify, offer, response, resource, teardown) can complete inside
+/// `Link.initiate`, so a state write placed after a callout overwrites a later transition. A real
+/// network hides that ordering mistake.
 // `@unchecked Sendable`: a test harness whose fields are set before any traffic.
 final class PeerOutboundSyncNetwork: @unchecked Sendable {
 
@@ -241,11 +238,12 @@ final class PeerSyncLoopInterface: Interface, @unchecked Sendable {
   /// Used to hold a link half-open.
   var isBlackholed = false
 
-  /// When set, `send` drops any packet the predicate matches. Finer-grained than
-  /// `isBlackholed`: on a synchronous wire a whole exchange completes inside one call, so
-  /// holding a sync at a *chosen* stage means the drop decision has to be per-packet—for example,
-  /// "let the link proof through, drop the request responses" parks the far side's client at
-  /// `.requestSent` (`swift_devel/bugs/020`'s mid-transfer closure point).
+  /// When set, `send` drops any packet the predicate matches.
+  ///
+  /// Finer-grained than `isBlackholed`: on a synchronous wire a whole exchange completes inside one
+  /// call, so holding a sync at a chosen stage means deciding per packet. For example, letting the
+  /// link proof through and dropping the request responses parks the far side's client at
+  /// `.requestSent`.
   var dropOutbound: (@Sendable (Packet) -> Bool)?
 
   init(name: String) { self.name = name }

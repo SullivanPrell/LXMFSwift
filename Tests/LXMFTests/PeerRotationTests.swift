@@ -13,18 +13,17 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/043`—rotation: dropping peers that do not accept what they are offered, to
-/// keep headroom under the bound.
+/// Rotation drops peers that don't accept what they're offered, to keep headroom under the peer
+/// bound.
 ///
 /// Python's `rotate_peers()` (`LXMRouter.py:2060-2130`) is one routine whose steps depend on each
-/// other, and it is ported whole for that reason (design D4): headroom from `ROTATION_HEADROOM_PCT`,
-/// a postponement while too many peers have never been tried, a preference for fully synced peers
-/// as the pool basis, an unresponsive/waiting split gated on `prioritiseRotatingUnreachablePeers`,
-/// ordering by acceptance rate, and the `ROTATION_AR_MAX` floor.
+/// other: headroom from `ROTATION_HEADROOM_PCT`, a postponement while too many peers have never
+/// been tried, a preference for fully synced peers as the pool basis, an unresponsive/waiting split
+/// gated on `prioritiseRotatingUnreachablePeers`, ordering by acceptance rate, and the
+/// `ROTATION_AR_MAX` floor.
 ///
-/// Each test drives one step. Every one of them passes against a `rotatePeers()` that does nothing
-/// **except** the first, so the falsification for the rest is against the implemented routine with
-/// that step removed—recorded in the task notes rather than inferred.
+/// Each test drives one step. Only the first fails against a `rotatePeers()` that does nothing, so
+/// check a change to any other test with that step removed from the routine.
 final class PeerRotationTests: XCTestCase {
 
   /// Ten peers with a bound of ten: headroom is `max(1, floor(10 × 0.10))` = 1, so
@@ -73,7 +72,7 @@ final class PeerRotationTests: XCTestCase {
     for index in 0..<Self.bound { addCandidate(router, index) }
   }
 
-  // MARK: - The defect
+  // MARK: - Rotating out refusing peers
 
   func testAPeerThatAcceptsNothingIsRotatedOut() {
     let router = makeRouter()

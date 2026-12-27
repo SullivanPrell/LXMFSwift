@@ -13,23 +13,15 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/046`—a propagation node peers with the propagation nodes it hears announce.
+/// A propagation node peers with the propagation nodes it hears announce.
 ///
-/// Python peers on two paths. `PropagationPeeringTests` covers the reactive one—the incoming-sync
-/// path `bugs/042` named. This file covers the proactive one, `LXMF/Handlers.py:56-99`, which is the
-/// path that *starts* the relationship.
+/// Python peers on two paths. `PropagationPeeringTests` covers the reactive one, on incoming syncs.
+/// This file covers the proactive one, `LXMF/Handlers.py:56-99`, which starts the relationship.
+/// Peering causes a sync, and a sync causes reactive peering, so with only the reactive path two
+/// nodes would each wait for the other to upload first.
 ///
-/// The distinction is not academic. Peering is what causes a sync, and a sync is what causes
-/// reactive peering, so an implementation with only the second half never begins: both nodes sit
-/// with empty peer tables, each waiting for the other to upload first. Everything
-/// `PropagationPeeringTests` asserts is unreachable between two nodes built on this port until this
-/// path exists.
-///
-/// **The announce is delivered over the wire, not by calling the router.** The defect is precisely
-/// that no registered handler consults a propagation announce—both of the port's handlers return
-/// early unless the announce is from the node's own *outbound* PN (`Handlers.swift:104`,
-/// `LXMRouter.swift:3390`). A test that reached past the handler and called a router method would
-/// pass against the broken tree, because the router method is not what is missing.
+/// The announce is delivered over the wire, not by calling the router, so that the test also covers
+/// the registered handler.
 final class PropagationAnnouncePeeringTests: XCTestCase {
 
   private var tempDirs: [String] = []
@@ -41,7 +33,7 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
     super.tearDown()
   }
 
-  // MARK: - The defect
+  // MARK: - Peering on an announce
 
   func testAnAnnounceFromAPropagationNodeCreatesAPeer() throws {
     let net = try makeTwoNodes()

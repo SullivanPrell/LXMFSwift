@@ -13,15 +13,14 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/019`—the periodic job loop runs every routine the reference runs, on the
-/// reference's schedule.
+/// The periodic job loop runs every routine the reference runs, on the reference's schedule.
 ///
 /// Python's `jobs()` (`LXMF/LXMRouter.py:880-911`) dispatches ten calls, each on its own interval,
-/// four of them only when the node is a propagation node. Swift's timer ran three of them.
+/// four of them only when the node is a propagation node.
 ///
-/// The assertions are about the **schedule**, not about a set of calls made once. A test that
-/// drove the loop and checked "everything ran" would pass against a loop that ran everything every
-/// tick, which is a different defect—`sync_peers` every 4 seconds instead of every 24 would dial
+/// The assertions are about the schedule, not about a set of calls. A test that only checked that
+/// everything ran would pass against a loop that runs every routine on every tick, which would dial
+/// every peer six times as often as the reference.
 /// every peer six times as often as the reference.
 final class LXMRouterJobsTests: XCTestCase {
 
@@ -226,9 +225,8 @@ final class LXMRouterJobsTests: XCTestCase {
         job.pendingReason!.isEmpty,
         "\(job.name) is scheduled but unimplemented with an empty reason")
     }
-    // Not an assertion that `pending` is empty: a routine the port has not written yet is
-    // recorded here rather than omitted from the schedule, because an omitted routine is
-    // indistinguishable from one nobody noticed—which is how `bugs/019` survived.
+    // A routine this port doesn't implement stays in the schedule with a reason, so this checks the
+    // reason and not that `pending` is empty.
     XCTAssertTrue(
       pending.allSatisfy { Self.reference.map(\.name).contains($0.name) },
       "a pending routine that is not in the reference schedule at all")

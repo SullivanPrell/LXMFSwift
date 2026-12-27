@@ -13,35 +13,18 @@ import XCTest
 
 @testable import LXMF
 
-/// Concurrency stress test for the LXMRouter propagation-node collections hardened in
-/// the 2026-07-19 deferred data-race pass (propagationEntries / peers /
-/// peerDistributionQueue / validatedPeerLinks / clientPropagationMessages*—plus
-/// LXMPeer's cross-object propagationEntries mutations routed through synchronized
-/// router accessors) AND LXMPeer's OWN internal state (message queues + count caches +
-/// sync state machine), hardened in the follow-up per-peer-lock pass.
+/// Concurrent use of the router's propagation-node collections and of the peers' own state.
 ///
 /// The PN request handlers (handleOfferRequest / handleMessageGetRequest /
-/// handleInboundPropagationResource) run on RNS link-callback threads concurrently
-/// with the administrative and driver methods (addPeer / removePeer / flushPeerDistributionQueue /
-/// syncPeers / cleanMessageStore / savePeers / saveNodeStats). Pre-fix, the
-/// propagationEntries Dictionary was read-modify-written (including in-place
-/// force-unwrap value mutation from LXMPeer) with no lock—a crash under concurrency.
+/// handleInboundPropagationResource) run on RNS link-callback threads, concurrently with the
+/// administrative and driver methods (addPeer / removePeer / flushPeerDistributionQueue / syncPeers
+/// / cleanMessageStore / savePeers / saveNodeStats). Every worker drives all of them, so two
+/// threads can be inside `peer.processQueues()`, `peer.sync()` or `peer.toBytes()` on the same peer
+/// at once.
 ///
-/// The original test kept a SINGLE serialized "driver" (worker 0) for the peer-touching
-/// operations, because LXMPeer's own internal state (unhandledMessagesQueue /
-/// handledMessagesQueue, the hmCount/umCount caches, and the sync state machine) was
-/// not per-peer-locked. That constraint is now REMOVED: every worker drives
-/// flush/sync/addPeer/removePeer/savePeers concurrently, so two threads can be inside
-/// `peer.processQueues()` (both past the `!isEmpty` guard → `removeLast` on an empty
-/// queue = crash) or `peer.sync()` / `peer.toBytes()` on the SAME peer object at once.
-/// The per-peer NSLock must make all of that race- and crash-free.
-///
-/// A lock-order inversion or reentrant self-deadlock (holding the router `lock` across
-/// a peer method that re-acquires it, or holding a peer's lock across a router accessor
-/// that a second peer path re-enters) would TIME OUT; a torn/duplicate-key Dictionary
-/// access or empty-queue `removeLast` would CRASH; an unsynchronized field would be a
-/// TSan report. Passing under ThreadSanitizer (`swift test
-/// -Xswiftc -sanitize=thread --filter LXMRouterPNConcurrencyTests`) proves none happen.
+/// A lock-order inversion or a reentrant deadlock times out. A torn `Dictionary` access or a
+/// `removeLast` on an empty queue crashes. An unsynchronized field is a ThreadSanitizer report:
+/// `swift test -Xswiftc -sanitize=thread --filter LXMRouterPNConcurrencyTests`.
 final class LXMRouterPNConcurrencyTests: XCTestCase {
 
   private var tempDir: String!
@@ -155,24 +138,15 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
     _ = router.messageStorageSize()
   }
 
-  // MARK: - bugs/055—the property surface, not the methods
+  // MARK: - The property surface
 
-  /// The test above cannot fail on `bugs/055`, by construction.
+  /// Reads the router's properties the way an application does: straight off the object, on a
+  /// different thread from the router's own writes.
   ///
-  /// Every one of its ~13 operations is a call to a *router method*, and every one of those
-  /// takes `lock` on the way in. It therefore proves the router is internally consistent—which
-  /// `bugs/055` already concedes—while never once touching `router.propagationEntries`,
-  /// `router.peers` or a counter directly. It is a test of the inside of the seam, presented as
-  /// a test of the seam.
-  ///
-  /// This one reads the properties the way an application does: straight off the object, on a
-  /// different thread from the router's own writes. Under ThreadSanitizer
-  /// (`swift test -Xswiftc -sanitize=thread --filter LXMRouterPNConcurrencyTests`) it reports a
-  /// Swift access race against the unfixed code. A `Dictionary` write is not atomic, so the
-  /// reader can observe a partially rehashed table rather than a merely stale value.
-  ///
-  /// After the fix these reads go through lock-taking accessors and still compile unchanged—that
-  /// source compatibility is the point of the read-only accessor shape.
+  /// The test above calls only router methods, and each of those takes `lock` on the way in, so it
+  /// can't show an unlocked property. Run this one under ThreadSanitizer (`swift test -Xswiftc
+  /// -sanitize=thread --filter LXMRouterPNConcurrencyTests`). A `Dictionary` write isn't atomic, so
+  /// an unlocked reader can see a partly rehashed table.
   func testDirectPropertyReadsRaceTheRoutersOwnWrites() throws {
     let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)
@@ -251,16 +225,13 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
     wait(for: [done], timeout: 180)
   }
 
-  /// `bugs/055`, one level down: the same defect on `LXMPeer`.
+  /// The same check for `LXMPeer`, whose `sync()` writes `state`, `nextSyncAttempt` and
+  /// `syncBackoff` under `peerLock`.
   ///
-  /// The peer guards its own sync state with `peerLock`—`sync()` writes `state`,
-  /// `nextSyncAttempt` and `syncBackoff` under it across the COMMIT-BEFORE-CALLOUT boundaries
-  /// established by `bugs/054`—and then publishes every one of those as a plain `public var`.
-  /// A caller reading `peer.state` to render a peer list is racing the sync machine.
+  /// A caller that reads `peer.state` to render a peer list runs concurrently with it.
   ///
-  /// Under ThreadSanitizer this reports a race naming `LXMPeer`. These are scalars and an enum,
-  /// so unlike the message-store read it does not segfault; it silently returns a value that was
-  /// never coherently published.
+  /// These are scalars and an enum, so an unlocked read doesn't crash. Only ThreadSanitizer reports
+  /// it.
   func testDirectPeerPropertyReadsRaceTheSyncMachine() throws {
     let router = LXMRouter(transport: Transport.unenforced())
     try router.enablePropagation(storagePath: tempDir)

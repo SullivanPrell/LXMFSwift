@@ -157,11 +157,10 @@ public final class LXMessage: @unchecked Sendable {
   ///
   /// Matches Python's `LXMessage.paper_packed` (`LXMessage.py:449-451`).
   ///
-  /// Set by `pack()` when `desiredMethod == .paper`, and it is this—never `packed`—that
-  /// `asURI()` and `asQR()` encode. The destination hash stays in the clear
-  /// because it is how the message is addressed; everything after it is encrypted to
-  /// the destination identity, so a printed or photographed paper message is readable
-  /// only by the addressee (`bugs/026`).
+  /// Set by `pack()` when `desiredMethod == .paper`. `asURI()` and `asQR()` encode this, never
+  /// `packed`. The destination hash stays in the clear because it addresses the message. Everything
+  /// after it is encrypted to the destination identity, so only the addressee can read a printed or
+  /// photographed message.
   @Locked public private(set) var paperPacked: Data?
 
   /// Proof-of-work stamp (32 bytes).
@@ -188,24 +187,18 @@ public final class LXMessage: @unchecked Sendable {
   /// Set by `validateStamp`.
   @Locked public private(set) var stampValue: Double?
 
-  /// Delivery state, and the one place a change to it is announced.
+  /// Delivery state.
   ///
-  /// A computed property over a locked store rather than a plain stored one. Two reasons, and
-  /// the second was found the hard way:
+  /// It's a computed property over a locked store for two reasons:
   ///
-  /// 1. Every transition must reach ``onStateChange`` no matter which of the dozen-plus
-  ///    assignment sites made it, so a transition added later cannot silently go unreported.
-  ///    Hanging that off the property is the seam; wiring each site is what produced
-  ///    `bugs/013`.
-  /// 2. `state` is genuinely written from more than one thread—the packet receipt's timeout
-  ///    callback fires on a background queue while `LXMRouter`'s four-second job loop can be
-  ///    in `processOutbound` on another. A `didSet` observer holds an exclusive-access window
-  ///    on the property for the whole duration of the observer body, so that pre-existing race
-  ///    became a hard trap (`SIGTRAP`, caught by the full LXMF suite while the same test passed
-  ///    in isolation). The lock removes both the trap and the race that was always there.
+  /// 1. Every transition reaches ``onStateChange``, whichever of the assignment sites made it.
+  /// 2. More than one thread writes it. The packet receipt's timeout callback fires on a background
+  ///    queue while `LXMRouter`'s job loop can be in `processOutbound` on another. A stored
+  ///    property with a `didSet` observer would trap here, because the observer holds exclusive
+  ///    access to the property while it runs.
   ///
-  /// The callback fires **outside** the lock: it re-enters application code, which is free to
-  /// read this message's state.
+  /// The callback fires outside the lock, because it re-enters application code, which may read
+  /// this message's state.
   public var state: State {
     get {
       stateLock.lock()
@@ -418,10 +411,10 @@ public final class LXMessage: @unchecked Sendable {
 
   /// The delivery receipt for a DIRECT packet-representation send, once one exists.
   ///
-  /// Python keeps this in a local and attaches its callbacks (`LXMessage.py:479-483`); it is
-  /// held here so an application can read the true transport state—round-trip time, timeout
-  /// instant, whether a proof arrived—instead of inferring delivery from the fact that
-  /// `send()` returned. That inference was `bugs/014`.
+  /// Python keeps this in a local and attaches its callbacks (`LXMessage.py:479-483`). It's a
+  /// property here so an application can read the transport state: round-trip time, timeout
+  /// instant, and whether a proof arrived. A `send()` that returns doesn't mean the message was
+  /// delivered.
   @Locked public var deliveryReceipt: PacketReceipt?
 
   /// Fires when the message is delivered.
@@ -432,18 +425,13 @@ public final class LXMessage: @unchecked Sendable {
   /// Fires on every change of ``state``, from wherever the change was made.
   ///
   /// `onDelivery` reports one terminal outcome; an application that shows progress needs the
-  /// transitions in between. Delivery is proof-gated (`bugs/014`), so a message dwells in
-  /// `.sending` for as long as the network takes and can drop back to `.outbound` on a
-  /// timeout—real states a user should see, which only this callback reports between send and
-  /// delivery.
+  /// transitions in between. Delivery needs a proof, so a message stays in `.sending` for as long
+  /// as the network takes, and can drop back to `.outbound` on a timeout.
   ///
-  /// Deliberately hung off the ``state`` property itself rather than called from each site that
-  /// assigns one. There are more than a dozen such sites across four delivery methods, and
-  /// wiring them individually is the shape that produced `bugs/013`: a transition added later
-  /// would silently not be reported. Here a new one cannot escape.
+  /// The ``state`` property calls this, so no assignment site has to.
   ///
-  /// Set it before handing the message to the router. Fired outside `state`'s lock, on whichever
-  /// thread made the change—an application that touches its UI must hop to the main queue.
+  /// Set it before handing the message to the router. It fires outside `state`'s lock, on whichever
+  /// thread made the change. An application that touches its UI must hop to the main queue.
   @Locked public var onStateChange: (@Sendable (LXMessage) -> Void)?
 
   // MARK: - Init (outbound)
@@ -594,9 +582,7 @@ public final class LXMessage: @unchecked Sendable {
     //   paper_packed   = packed[:DESTINATION_LENGTH] + encrypted_data
     //   raise TypeError if len(paper_packed) > PAPER_MDU
     //
-    // Encryption here is not an optimisation—it is the whole point of the paper
-    // representation, which crosses a channel the sender does not control, so a failure
-    // to encrypt raises (`bugs/026`).
+    // A paper message crosses a channel the sender doesn't control, so a failure to encrypt raises.
     if desiredMethod == .paper {
       let paperCiphertext = try destination.encrypt(payloadToEncrypt)
       let paper = destination.hash + paperCiphertext
@@ -1056,10 +1042,9 @@ extension LXMessage {
       throw LXMessageError.notPaperMethod
     }
     if packed == nil { try pack() }
-    // Python encodes `paper_packed`—the destination hash followed by the payload
-    // encrypted to the destination identity—never `packed` (`LXMessage.py:702-704`).
-    // Encoding `packed` here is what put the message in cleartext on every printed
-    // QR code (`bugs/026`).
+    // Python encodes `paper_packed`, the destination hash followed by the payload encrypted to the
+    // destination identity (`LXMessage.py:702-704`). Encoding `packed` here would print the message
+    // in cleartext.
     guard let raw = paperPacked else { throw LXMessageError.notPaperMethod }
     let b64 = raw.base64EncodedString()
       .replacingOccurrences(of: "+", with: "-")
@@ -1322,8 +1307,7 @@ extension LXMessage {
   /// 1. **Container format** (Python-compatible): msgpack dict with `lxmf_bytes`,
   ///    `state`, `method`, `transport_encrypted`, `transport_encryption` keys.
   ///    Written by `writeToDirectory(_:)` and Python's `write_to_directory`.
-  /// 2. **Raw format** (legacy): raw LXMF wire bytes (fallback for files written
-  ///    by earlier Swift versions that didn't use the container format).
+  /// 2. **Raw format**: LXMF wire bytes with no container, read as a fallback.
   ///
   /// Mirrors Python's `LXMessage.unpack_from_file(lxmf_file_handle)`.
   public static func unpackFromFile(_ handle: FileHandle) throws -> LXMessage {
@@ -1332,7 +1316,7 @@ extension LXMessage {
 
     // Try container format first (Python-compatible)
     if let msg = tryUnpackContainer(raw) { return msg }
-    // Fall back to raw packed bytes (legacy Swift format)
+    // Fall back to raw packed bytes.
     return try LXMessage.unpack(raw)
   }
 

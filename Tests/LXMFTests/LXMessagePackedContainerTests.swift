@@ -136,9 +136,7 @@ final class LXMessagePackedContainerTests: XCTestCase {
     XCTAssertEqual(restored.title, msg.title)
   }
 
-  /// Test 7: unpackFromFile on raw packed bytes (legacy) falls back gracefully.
-  ///
-  /// Files written by earlier Swift versions contain raw bytes, which must still be readable.
+  /// unpackFromFile reads raw packed bytes that have no container.
   func testUnpackFromFileHandlesLegacyRawBytes() throws {
     let msg = try makeMessage(content: "Legacy bytes")
     guard let raw = msg.packed else {

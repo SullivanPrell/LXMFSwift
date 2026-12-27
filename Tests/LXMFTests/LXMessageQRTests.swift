@@ -140,13 +140,10 @@ final class LXMessageQRTests: XCTestCase {
       "Repeated asQR() calls must produce same-size images")
   }
 
-  /// Rebuilt for `bugs/026`.
+  /// The QR code encodes the encrypted paper URI.
   ///
-  /// The previous version asserted only that `asURI()` returned
-  /// something starting with `lxm://` and that `asQR()` did not throw—which is true of a
-  /// QR carrying the message in cleartext. A QR code is the form of a paper message most
-  /// likely to be photographed by someone it was not shown to, so the assertion that
-  /// matters is what the encoded payload contains.
+  /// Anyone can photograph a QR code, so the assertion is on what the payload contains. A URI that
+  /// starts with `lxm://` could still carry the message in cleartext.
   func testAsQREncodesTheEncryptedPaperURI() throws {
     let (src, dst) = try makeSrcDst()
     let secret = "QR-PLAINTEXT-CANARY-4B71"

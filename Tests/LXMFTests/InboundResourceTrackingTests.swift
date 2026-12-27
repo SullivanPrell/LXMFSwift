@@ -164,18 +164,14 @@ final class InboundResourceTrackingTests: XCTestCase {
 
   // MARK: - Registry keying (real resources over a real link)
 
-  /// The registry is keyed by `resource.hash`, exactly as Python does
-  /// (`incoming_delivery_resources[resource.hash] = resource`).
+  /// Python keys the registry by `resource.hash` (`incoming_delivery_resources[resource.hash] =
+  /// resource`).
   ///
-  /// That only works
-  /// if the hash is already populated when the resource-started callback fires.
+  /// That works only if the hash is populated when the resource-started callback fires. Two
+  /// concurrent inbound resources over a link must occupy two distinct 32-byte keys.
   ///
-  /// It was not: ReticulumSwift used to call the callback before parsing the
-  /// advertisement, so every transfer arrived carrying the empty initial
-  /// `Data()`. This test drives two concurrent inbound resources over a real
-  /// link and checks they occupy two distinct 32-byte keys—with the old
-  /// ordering both collapse onto one empty key and the second silently evicts
-  /// the first.
+  /// With an
+  /// empty hash they would share one key, and the second would evict the first.
   func testConcurrentInboundResourcesGetDistinctRegistryKeys() throws {
     let (router, aLink, bLink) = try establishRouterDeliveryLink()
 

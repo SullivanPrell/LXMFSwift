@@ -75,8 +75,8 @@ public enum ContinuationField: UInt8, Sendable {
 // swift-format-ignore: AlwaysUseLowerCamelCase
 /// Codec and mode an audio field was encoded with.
 ///
-/// The `codec2_*` names keep their 1.7.1 spelling until 2.0.0: a renamed case breaks every
-/// exhaustive `switch` over this type.
+/// The `codec2_*` names match the Python constants, not Swift's lowerCamelCase: renaming a case
+/// breaks every exhaustive `switch` over this type.
 public enum AudioMode: UInt8, Sendable {
   case codec2_450PWB = 0x01  // Python: AM_CODEC2_450PWB
   case codec2_450 = 0x02  // Python: AM_CODEC2_450

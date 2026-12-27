@@ -77,12 +77,9 @@ final class LXMessageURITests: XCTestCase {
       "asURI() must throw for non-paper delivery method")
   }
 
-  /// Rebuilt for `bugs/026`.
+  /// The content must survive the round trip through the destination key.
   ///
-  /// The previous version decoded the URI and asserted only that
-  /// the destination hash survived—which a plaintext payload satisfies just as well as
-  /// an encrypted one, so it could not fail while the payload was cleartext. A round trip
-  /// is only evidence if it carries the *content* through the decryption step.
+  /// A surviving destination hash proves nothing, because a plaintext payload keeps it too.
   func testAsURIRoundTripsThroughTheDestinationKey() throws {
     let (src, dst) = try makeSrcDst()
     let msg = LXMessage(
@@ -125,13 +122,10 @@ final class LXMessageURITests: XCTestCase {
 
   // MARK: - LXMRouter.ingestLXMURI()
 
-  /// Rebuilt for `bugs/026`.
+  /// The router must host the addressed destination and hold its private key to ingest a paper
+  /// message.
   ///
-  /// The previous version built the router with no registered
-  /// delivery destination and asserted the destination hash of whatever came back—which
-  /// the old plaintext path could satisfy without ever decrypting anything. Ingesting a
-  /// paper message now requires the router to host the addressed destination and hold its
-  /// private key, and the assertion is on the recovered content.
+  /// The assertion is on the recovered content.
   func testIngestValidURIDelivers() throws {
     let transport = Transport.unenforced()
     let router = LXMRouter(transport: transport)

@@ -13,13 +13,10 @@ import XCTest
 
 @testable import LXMF
 
-/// The transient-ID caches used to be timestamp-less `Set`s, so nothing could
-/// ever expire from them: they grew for the lifetime of the install and were
-/// rewritten to disk in full on every save.
+/// Pins the expiry of the transient-ID caches: timestamped entries, expiry at `MESSAGE_EXPIRY * 6`,
+/// and a propagation-node tombstone that survives the message being pruned.
 ///
-/// These tests pin the Python
-/// behaviour—timestamped entries, expiry at `MESSAGE_EXPIRY * 6`, and a
-/// propagation-node tombstone that survives the message being pruned.
+/// Without expiry the caches would grow for the lifetime of the install.
 final class TransientIDCacheExpiryTests: XCTestCase {
 
   private func tempDir() -> String {

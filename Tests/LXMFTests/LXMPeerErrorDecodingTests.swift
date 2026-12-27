@@ -13,15 +13,10 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/054`, step 2—one decoder for peer error codes.
+/// The decoder for peer error codes.
 ///
-/// `bugs/053` fixed the offer-response path by adding a numeric read there. It left the *decision*
-/// duplicated: `LXMRouter.isPeerError` carried its own copy of "which values are error codes" and
-/// its own msgpack matching. Two implementations of the same question drift, and the last time
-/// they did, every refusal a peer sent read as "the peer wants nothing".
-///
-/// This is the seam: one place that turns a msgpack scalar into an `LXMPeerError`, used by both
-/// the client download path and the peer sync path.
+/// `LXMPeerError(msgPack:)` turns a msgpack scalar into an `LXMPeerError`. The client download path
+/// and the peer sync path both use it, so they can't read a refusal differently.
 final class LXMPeerErrorDecodingTests: XCTestCase {
 
   func testEveryPythonEncodedErrorCodeDecodes() throws {

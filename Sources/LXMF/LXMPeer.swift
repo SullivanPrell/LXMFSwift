@@ -79,14 +79,12 @@ public enum LXMPeerError: UInt8, Equatable, Sendable {
 extension LXMPeerError {
   /// The peer error this msgpack value carries, or nil if it carries something else.
   ///
-  /// **The one place** a wire scalar becomes an error code. Both the peer sync path and the
-  /// client download path ask this question; when they each answered it themselves they drifted,
-  /// and `bugs/053` is what that cost.
+  /// Every path that reads an error code off the wire uses this initializer.
   ///
-  /// Read numerically, because the wire form varies with magnitude and encoder: every LXMF error
-  /// code is above 127, so umsgpack and this package's own encoder both emit a `uint8` (`0xCC`)
-  /// which decodes to `.uint` (`MsgPack.swift:212`), while a value built in memory stays `.int`.
-  /// A `switch` tests the enum case, not the number, so matching one case misses the other.
+  /// Read numerically, because the wire form varies with magnitude and encoder. Every LXMF error
+  /// code is above 127, so umsgpack and this package's encoder both emit a `uint8` (`0xCC`), which
+  /// decodes to `.uint`, while a value built in memory stays `.int`. A `switch` on the enum case
+  /// would miss one of them.
   init?(msgPack value: MsgPack.Value) {
     let scalar: UInt64
     switch value {
@@ -171,10 +169,9 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Whether to use lazy (on-demand) or persistent (continuous) sync.
   ///
-  /// Configuration rather than machine state, but read under `peerLock` in `processQueues`, so
-  /// a consumer writing it raced that read (`swift_devel/bugs/055`). Set it with
-  /// `seedSyncState(syncStrategy:)` internally; there is no external write path because Python
-  /// takes the strategy at construction (`LXMPeer.py`) and never rebinds it.
+  /// Set it with `seedSyncState(syncStrategy:)` internally. There is no public setter:
+  /// `processQueues` reads it under `peerLock`, and Python takes the strategy at construction
+  /// (`LXMPeer.py`) and never rebinds it.
   public var syncStrategy: LXMSyncStrategy {
     peerLock.lock()
     defer { peerLock.unlock() }
@@ -323,14 +320,9 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Proof-of-work peering key for this peer: the 32-byte stamp and the value it reached.
   ///
-  /// `private(set)`: `generatePeeringKey()` and `peeringKeyReady()` are the only writers.
-  /// While this was settable from outside, tests assigned `(stamp, 0)` by hand and asserted the
-  /// method they had just fed—which is how "no writer exists anywhere in `Sources/`" stayed
-  /// invisible for the period 2026-06-23 to 2026-07-31 (`swift_devel/bugs/054`).
-  /// Lock-guarded on **read** as well as write. The proof of work runs on a background queue
-  /// and commits here under `peerLock`; a plain `private(set)` stored property would still let
-  /// any reader on another thread tear the tuple mid-write. TSan caught exactly that—the
-  /// assertions all passed.
+  /// `generatePeeringKey()` and `peeringKeyReady()` are the only writers. Reads take the lock too:
+  /// the proof of work runs on a background queue and commits here under `peerLock`, so an unlocked
+  /// read could see a half-written tuple.
   public private(set) var peeringKey: (stamp: Data, value: Double)? {
     get {
       peerLock.lock()
@@ -458,9 +450,8 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// The active sync link, for tests that must assert it was released.
   ///
-  /// `@testable`-only. The link itself is not exposed publicly: a test that could set it could
-  /// fake having established one, which is the shape of defect this whole change exists to
-  /// close.
+  /// Internal, for `@testable import`. A test that could set the link could fake having established
+  /// one, so it's read-only.
   var linkForTesting: Link? {
     peerLock.lock()
     defer { peerLock.unlock() }
@@ -517,7 +508,7 @@ public final class LXMPeer: @unchecked Sendable {
     self.unsafeSyncStrategy = syncStrategy
   }
 
-  // MARK: - Seeding, for tests (`swift_devel/bugs/055`)
+  // MARK: - Seeding, for tests
 
   /// The sync link the peer holds now. `internal`, for `@testable import`.
   var currentSyncLink: Link? {
@@ -528,10 +519,8 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Put a peer into a chosen state without driving it there through the sync machine.
   ///
-  /// `internal`, so `@testable import` reaches it and an application does not. One acquisition
-  /// of `peerLock` for the whole set: seeding field-by-field through separate locked setters
-  /// would let another thread observe the peer half-configured, which is a different bug from
-  /// the one this change fixes.
+  /// `internal`, so `@testable import` reaches it and an application does not. It takes `peerLock`
+  /// once for the whole set, so no other thread sees the peer half configured.
   ///
   /// `nil` means "leave unchanged" for every parameter.
   func seedSyncState(
@@ -572,12 +561,8 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Seed the terms a peer would otherwise learn from an announce.
   ///
-  /// Every field here is itself `Optional`, so the parameters are **doubly** optional: omitting
-  /// one leaves it unchanged, and passing `nil` explicitly clears it. A single optional cannot
-  /// express both, and conflating them is not harmless—the first version of this API silently
-  /// turned `peer.propagationSyncLimit = nil` into a no-op, so a test that meant "clear the sync
-  /// limit and prove it falls back to the transfer limit" was instead asserting against a value
-  /// the announce had already set.
+  /// Every field here is itself `Optional`, so the parameters are doubly optional: omitting one
+  /// leaves the field unchanged, and passing `nil` clears it.
   ///
   /// `peeringTimebase` is not optional and takes a plain optional parameter.
   func seedAnnouncedTerms(
@@ -602,17 +587,16 @@ public final class LXMPeer: @unchecked Sendable {
     if case .some(let v) = metadata { unsafeMetadata = v }
   }
 
-  // MARK: - Mutators the router uses (`swift_devel/bugs/055`)
+  // MARK: - Mutators the router uses
   //
-  // `LXMRouter` writes these fields only through the mutators below. Its writes come from
-  // callback threads, while this peer's own `sync()` reads seven of the fields under `peerLock`,
-  // so a direct write races the sync: the router *is* the consumer.
+  // `LXMRouter` writes these fields only through the mutators below. Its writes come from callback
+  // threads, while this peer's `sync()` reads seven of the fields under `peerLock`.
   //
-  // Each of these takes `peerLock` once for the whole set. Nine separate locked setters would
-  // leave the peer observable half-updated, which is a different bug from the one being fixed.
+  // Each mutator takes `peerLock` once for the whole set, so a reader never sees the peer half
+  // updated.
   //
-  // Lock ordering: the router must NOT hold its own `lock` across these calls. One order,
-  // `LXMRouter.lock` then `LXMPeer.peerLock`, never the reverse.
+  // Never hold `LXMRouter.lock` and `LXMPeer.peerLock` together. The router must release `lock`
+  // before these calls.
 
   /// Adopt the terms carried by a peer announce.
   ///
@@ -667,7 +651,7 @@ public final class LXMPeer: @unchecked Sendable {
     unsafeRxBytes += bytes
   }
 
-  // MARK: - The one consumer-side write (`swift_devel/bugs/055`)
+  // MARK: - Requesting a sync from outside
 
   /// Make this peer eligible to sync on its next opportunity, ignoring any accumulated backoff.
   ///
@@ -815,9 +799,8 @@ public final class LXMPeer: @unchecked Sendable {
     // Snapshot the lock-guarded scalars (concurrent sync()/resourceConcluded() may write
     // them); `handledMessages`/`unhandledMessages` self-lock, so they run below.
     //
-    // The router writes `incoming`/`rxBytes`: it credits the sending peer on every inbound
-    // propagated message (`swift_devel/bugs/055`). A read outside the lock would race
-    // serialization against the inbound path, so they are snapshotted with the rest.
+    // The router writes `incoming` and `rxBytes` when it credits the sending peer for an inbound
+    // propagated message, so they are snapshotted with the rest.
     peerLock.lock()
     let sAlive = unsafeAlive
     let sLastHeard = unsafeLastHeard
@@ -876,14 +859,12 @@ public final class LXMPeer: @unchecked Sendable {
     }
     if let v = sPeeringCost { kv("peering_cost", .double(v)) } else { kv("peering_cost", .nil) }
 
-    // Python's shape exactly—`[stamp, value]` (`LXMPeer.py:145`, written from the list built
-    // at `:261`). A shape invented here would load as nothing on a Python node reading the
-    // same file, and the peer would silently redo the work.
+    // Python's shape, `[stamp, value]` (`LXMPeer.py:145`, written from the list built at `:261`). A
+    // Python node reading the file would load any other shape as nothing and redo the work.
     //
-    // `metadata` is deliberately **not** written. Python stores it as a raw dict whose name
-    // key is `pnMetaName`, an *integer*, with a bytes value; this port models it as
-    // `[String: String]`, which cannot express that. A Swift-shaped map would load on a Python
-    // node and leave `peer.name` nil—worse than absent, because it looks like data.
+    // `metadata` isn't written. Python stores it as a dict whose name key is `pnMetaName`, an
+    // integer, with a bytes value. This port models it as `[String: String]`, which can't express
+    // that, and a Swift-shaped map would load on a Python node and leave `peer.name` nil.
     peerLock.lock()
     let key = unsafePeeringKey
     peerLock.unlock()
@@ -1181,9 +1162,8 @@ public final class LXMPeer: @unchecked Sendable {
   public func sync() {
     let now = Date().timeIntervalSince1970
 
-    // The announce-negotiated fields have a concurrent writer: the router applies them from
-    // the announce-callback thread via `adoptAnnouncedTerms`, under `peerLock`
-    // (`swift_devel/bugs/055`).
+    // The router writes the announce-negotiated fields from the announce-callback thread through
+    // `adoptAnnouncedTerms`, under `peerLock`.
     //
     // Read under the lock, then release it before `peeringKeyReady()`—that self-locks, and
     // `peerLock` is a non-reentrant `NSLock`.
@@ -1205,8 +1185,8 @@ public final class LXMPeer: @unchecked Sendable {
       if !syncTimeReached && now > unsafeLastHeard { unsafeAlive = false }
       peerLock.unlock()
 
-      // The branch that was missing entirely: without a key nothing downstream can ever
-      // run, so the postponement has to be the thing that starts making one (`:283-286`).
+      // Without a key nothing downstream can run, so the postponement starts making one
+      // (`:283-286`).
       if syncTimeReached && stampCostsKnown && !keyReady {
         peeringKeyQueue.async { [weak self] in self?.generatePeeringKey() }
       }
@@ -1495,9 +1475,9 @@ public final class LXMPeer: @unchecked Sendable {
     }
   }
 
-  /// The offer request could not be sent, or was never answered.
+  /// The offer request couldn't be sent, or was never answered.
   ///
-  /// Port of `LXMPeer.request_failed` (`LXMPeer.py:395-398`)—absent from this port until now.
+  /// Port of `LXMPeer.request_failed` (`LXMPeer.py:395-398`).
   private func requestFailed(_ ctx: PeerSyncContext) {
     peerLock.lock()
     let link = self.link
@@ -1814,9 +1794,8 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Display name from peer announce metadata.
   public var name: String? {
-    // Takes `peerLock` because `unsafeMetadata` is now lock-guarded: the router writes it from the
-    // announce-callback thread via `adoptAnnouncedTerms` (`swift_devel/bugs/055`). Reading it
-    // here unguarded would be the same defect this change removes, wearing the fix's clothes.
+    // Takes `peerLock` because the router writes `unsafeMetadata` from the announce-callback thread
+    // through `adoptAnnouncedTerms`.
     peerLock.lock()
     defer { peerLock.unlock() }
     guard let metadata = unsafeMetadata else { return nil }

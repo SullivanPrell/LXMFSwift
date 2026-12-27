@@ -13,12 +13,11 @@ import XCTest
 
 @testable import LXMF
 
-/// Confidentiality of the paper-delivery representation—`bugs/026`.
+/// Confidentiality of the paper-delivery representation.
 ///
-/// A paper message exists to cross a physical channel the sender does not control: it is
-/// printed, photographed, handed over. Python encrypts the payload to the destination
-/// identity before base64-encoding it, so the printed form is readable only by the
-/// addressed identity:
+/// A paper message crosses a physical channel the sender doesn't control: it's printed,
+/// photographed, handed over. Python encrypts the payload to the destination identity before
+/// base64-encoding it, so only the addressed identity can read the printed form:
 ///
 ///     # lxmf/LXMF/LXMessage.py:449-451
 ///     encrypted_data    = self.__destination.encrypt(self.packed[DESTINATION_LENGTH:])
@@ -27,10 +26,8 @@ import XCTest
 ///
 /// Ingestion is symmetric (`LXMRouter.py:2549-2552` → `:2503-2504`).
 ///
-/// These assertions are the ones the pre-existing round-trip tests could not make.
-/// `LXMessageURITests.testAsURIIsRoundTrippable` and `testIngestValidURIDelivers` checked
-/// only that the destination hash survived a Swift→Swift round trip—which is exactly what
-/// a plaintext payload permits, so they passed for the whole life of the defect.
+/// These tests check the content, not only the destination hash: the hash survives a round trip
+/// even when the payload is plaintext.
 final class LXMessagePaperEncryptionTests: XCTestCase {
 
   private static let testAppName = "lxmpaper"
@@ -60,9 +57,8 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
 
   /// Returns deterministic incompressible filler of `byteCount` bytes.
   ///
-  /// The filler is a SHA-256 chain rendered as hex, so a size-limit test cannot be
-  /// defeated by a compressor squeezing the body away—the mechanism that made the
-  /// large-resource cell in `tri-test` unfalsifiable (§6.2).
+  /// The filler is a SHA-256 chain rendered as hex, so a compressor can't shrink the body below the
+  /// size limit under test.
   private func incompressibleBody(byteCount: Int) -> String {
     var out = ""
     var block = Data("lxmf-026-paper".utf8)

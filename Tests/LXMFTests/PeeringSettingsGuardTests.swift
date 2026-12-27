@@ -13,18 +13,11 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/042`, second half—a configuration key the port documents is a key the port
-/// reads.
+/// Every peering key the configuration template documents is accounted for.
 ///
-/// `autopeer` and `autopeer_maxdepth` sat in `LXMDConfig.exampleConfig` for the life of the port
-/// with nothing behind them, so a node started from the configuration the port itself generates
-/// behaved as `autopeer = no`. That is `bugs/030` at key scale: an entire `[reticulum]` section the
-/// port generated and ignored.
-///
-/// LXMFSwift parses no configuration file—`LXMDConfig` is constants and a template string, and
-/// the package has no executable target—so the guard cannot be "is parsed". It is: every peering
-/// key in the template is *accounted for*, either by naming a router setting that exists or by
-/// recording, with a reason, that the port does not implement it. A key that is neither fails.
+/// LXMFSwift parses no configuration file: `LXMDConfig` is constants and a template string. So each
+/// peering key in the template must either name a router setting that exists, or record why the
+/// port doesn't implement it. A key that does neither fails.
 final class PeeringSettingsGuardTests: XCTestCase {
 
   func testEveryPeeringKeyTheTemplateDocumentsIsAccountedFor() {
@@ -52,12 +45,10 @@ final class PeeringSettingsGuardTests: XCTestCase {
 
     for (key, backing) in LXMDConfig.peeringSettings {
       guard case .setting(let name) = backing else { continue }
-      // `Mirror` reports *stored* properties. A setting that has been encapsulated
-      // (`swift_devel/bugs/055`) is stored as `unsafeName` behind a lock-taking accessor
-      // named `name`, and a `@Locked` one as `_name`, so all three spellings are the same
-      // setting. Accepting any keeps the guard's purpose—a renamed or deleted setting still
-      // matches none and still fails—while not treating "was made thread-safe" as "was
-      // removed".
+      // `Mirror` reports stored properties. An encapsulated setting is stored as `unsafeName`
+      // behind a lock-taking accessor named `name`, and a `@Locked` one as `_name`, so all three
+      // spellings are the same setting. A renamed or deleted setting matches none of them and
+      // fails.
       let stored = "unsafe" + name.prefix(1).uppercased() + name.dropFirst()
       XCTAssertTrue(
         properties.contains(name) || properties.contains(stored) || properties.contains("_" + name),
@@ -86,9 +77,8 @@ final class PeeringSettingsGuardTests: XCTestCase {
 
   /// Peering-related keys in the template's `[propagation]` section, commented or not.
   ///
-  /// The template comments out its optional keys, and a commented key is still a key the
-  /// operator is being shown—`bugs/042`'s `autopeer` was uncommented and `max_peers` is
-  /// commented, and both were equally unread.
+  /// The template comments out its optional keys. A commented key is still shown to the operator,
+  /// so it counts.
   private static func peeringKeysIn(_ template: String) -> Set<String> {
     // Keys whose subject is peering. Deliberately a list rather than "every key in the
     // section": the section also carries storage limits and stamp costs, which are not this

@@ -13,13 +13,10 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/054`, step 3—the context seam.
+/// `makePeerSyncContext` supplies everything an outbound sync needs from outside the peer.
 ///
-/// `LXMRouter.transport` is `private` and `LXMPeer` lives in another file. That is the structural
-/// reason the outbound port stopped at a comment: the peer could not reach a transport to dial
-/// with. `makePeerSyncContext` is the one place the outbound path touches the outside world, and
-/// `PeerSyncContext` has no defaulted members and no back-pointer to the router—so a future
-/// dependency forces the single construction site to supply it, and no code can reach around it.
+/// `PeerSyncContext` has no defaulted members and no reference back to the router, so a new
+/// dependency must go through that one construction site.
 final class PeerSyncContextTests: XCTestCase {
 
   func testContextResolvesTheRemotePropagationDestination() throws {

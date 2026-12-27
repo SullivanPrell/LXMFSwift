@@ -113,14 +113,12 @@ public final class LXMFPropagationAnnounceHandler: AnnounceHandler {
 
   /// Called when a propagation node announces.
   ///
-  /// Mirrors `LXMFPropagationAnnounceHandler.received_announce()` in Python whole
-  /// (`Handlers.py:41-99`): the outbound-PN trigger, and—when this router is itself a
-  /// propagation node—peering with the node that announced.
+  /// Mirrors `LXMFPropagationAnnounceHandler.received_announce()` in Python (`Handlers.py:41-99`):
+  /// the outbound-PN trigger and, when this router is itself a propagation node, peering with the
+  /// node that announced.
   ///
-  /// The work is `LXMRouter.handlePropagationNodeAnnounce`, not this method. The router
-  /// registers its own handler for the same aspect, so anything implemented here rather than
-  /// behind that call would apply to consumers who register this type and to nobody else. That
-  /// asymmetry is `swift_devel/bugs/046`.
+  /// Put new behavior in `LXMRouter.handlePropagationNodeAnnounce`, not here. The router registers
+  /// its own handler for the same aspect, and both call that method.
   public func receivedAnnounce(
     destinationHash: Data,
     identity: Identity,
