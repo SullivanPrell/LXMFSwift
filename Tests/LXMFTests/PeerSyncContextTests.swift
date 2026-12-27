@@ -42,9 +42,9 @@ final class PeerSyncContextTests: XCTestCase {
     let net = try makeTwoRouters()
     let ctx = try XCTUnwrap(net.routerA.makePeerSyncContext(for: net.peerB))
 
-    // Python's late resolution (`LXMPeer.py:305`) reads an unqualified `destination_hash`—a
-    // NameError upstream. Resolving from `peer.destinationHash` is what makes that
-    // unreachable here rather than merely unlikely.
+    // Python's late resolution (`LXMPeer.py:305`) reads an unqualified `destination_hash`,
+    // a NameError upstream. Resolving from `peer.destinationHash` makes that unreachable
+    // here.
     XCTAssertEqual(ctx.destination.hash, net.peerB.destinationHash)
   }
 
@@ -151,8 +151,8 @@ final class PeerSyncContextTests: XCTestCase {
     try routerA.enablePropagation(storagePath: tempDir)
     retained.append(routerA)
 
-    // B's propagation destination, and its identity known to A's transport—which is what a
-    // received announce would have done.
+    // B's propagation destination, and its identity known to A's transport, which is what
+    // a received announce would have done.
     let bPropagation = try Destination(
       identity: bIdentity, direction: .out, kind: .single,
       appName: appName, aspects: ["propagation"])

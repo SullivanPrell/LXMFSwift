@@ -133,8 +133,8 @@ final class PropagationSyncTests: XCTestCase {
   }
 
   /// The reference's `PR_COMPLETE` branch: a *completed* sync whose link then closes
-  /// acknowledges back to `.idle` (`LXMRouter.py:993-994`)—closure after success is
-  /// housekeeping, not a failure.
+  /// acknowledges back to `.idle` (`LXMRouter.py:993-994`), because closure after
+  /// success is housekeeping, not a failure.
   ///
   /// Against B's empty store the whole sync completes inside
   /// the request call on this wire.
@@ -211,11 +211,11 @@ final class PropagationSyncTests: XCTestCase {
 
   // MARK: - a sync that neither completes nor sees closure terminates
 
-  /// A live link whose transfer has simply stopped moving: no closure ever fires and no
+  /// A live link whose transfer has stopped moving: no closure ever fires and no
   /// response ever comes.
   ///
-  /// The reference has nothing for this case—its watchdog only
-  /// catches links that *die*—so the bound is a port-side safety net, checked on the same
+  /// The reference has nothing for this case (its watchdog only
+  /// catches links that *die*), so the bound is a port-side safety net, checked on the same
   /// periodic pass as the closure mapping. The parameter exists so the test does not wait out
   /// the production bound, the same shape as `cleanLinks(peerSyncMaxInactivity:)`.
   func testStalledSyncTerminates() throws {

@@ -58,7 +58,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
       }
       return nil
     }
-    return nil  // not declared as `public var` at all—private storage, or a `func`
+    return nil  // not declared as `public var` at all: private storage, or a `func`
   }
 
   // MARK: - Setters
@@ -95,8 +95,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
   /// The guard must be seen to fail.
   ///
   /// This runs its own logic against a synthetic source rather
-  /// than mutating the real one, so the demonstration is part of the suite instead of a note
-  /// somebody has to trust.
+  /// than mutating the real one, so the demonstration is part of the suite.
   func testTheGuardActuallyFiresOnAPubliclySettableProperty() {
     let stored = [
       "final class Thing {",
@@ -142,8 +141,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
 
   // MARK: - the inventory and the source must agree in both directions
 
-  /// Properties that are `public var` on an owner and deliberately **not** guarded by the owner's
-  /// lock.
+  /// Properties that are `public var` on an owner and **not** guarded by the owner's lock.
   ///
   /// Most settings keep their value in `@Locked` storage of their own.
   ///
@@ -202,10 +200,9 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
         let name = String(l[m].split(separator: " ").last!)
         if inventoried.contains(name) || exempt.contains(name) { continue }
         // A read-only computed property is already the shape the rule asks for. It is not
-        // exempt from scrutiny—it can still read guarded storage without the lock, which
-        // is what `name` did—but that is
-        // `testEveryComputedAccessorThatReadsGuardedStorageTakesTheLock`'s question, not
-        // this one.
+        // exempt from scrutiny (it can still read guarded storage without the lock), but
+        // that is `testEveryComputedAccessorThatReadsGuardedStorageTakesTheLock`'s
+        // question, not this one.
         if publiclySettable(lines, property: name) == nil && l.contains("{") { continue }
         unclassified.append("\(o.file):\(i + 1): \(name)")
       }

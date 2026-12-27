@@ -91,9 +91,9 @@ final class PropagationPeeringTests: XCTestCase {
 
   func testANodeThatIsNoLongerActiveIsNotPeeredWith() throws {
     let net = try makeNodeAndRemote()
-    // Valid propagation-node announce data, but the node-state flag is off—how the reference
-    // signals a node that has disabled propagation (`disable_propagation` re-announces with
-    // it false). Python gates on `pn_config[2]` (`:2365`).
+    // Valid propagation-node announce data, but the node-state flag is off, which is how the
+    // reference signals a node that has disabled propagation (`disable_propagation`
+    // re-announces with it false). Python gates on `pn_config[2]` (`:2365`).
     net.announceRemoteAsPropagationNode(nodeState: false)
     net.seedPathToRemote(hops: 2)
 
@@ -138,10 +138,10 @@ final class PropagationPeeringTests: XCTestCase {
   func testARemoteWithNoKnownPathIsNotPeeredWith() throws {
     let net = try makeNodeAndRemote()
     net.announceRemoteAsPropagationNode()
-    // Deliberately no path seeded. Python's `Transport.hops_to` answers `PATHFINDER_M` (128)
-    // for a destination it has no path to, so "unknown" fails the depth test. Swift's
-    // `hopsTo` answers nil, and a nil that is read as "0 hops, very close" would peer with
-    // every unreachable destination that ever synced.
+    // No path seeded. Python's `Transport.hops_to` answers `PATHFINDER_M` (128) for a
+    // destination it has no path to, so "unknown" fails the depth test. Swift's `hopsTo`
+    // answers nil, and a nil that is read as "0 hops, very close" would peer with every
+    // unreachable destination that ever synced.
     try net.uploadOneMessage()
 
     XCTAssertNil(
@@ -233,7 +233,7 @@ final class PropagationPeeringTests: XCTestCase {
     /// Seed what the node would hold from having heard the remote's announce.
     ///
     /// Recalling
-    /// non-nil app data is exactly what tells the reference the remote is a propagation node
+    /// non-nil app data tells the reference the remote is a propagation node
     /// (`LXMRouter.py:2352,2357`).
     func announceRemoteAsPropagationNode(
       nodeState: Bool = true,
@@ -332,10 +332,10 @@ final class PropagationPeeringTests: XCTestCase {
     let router = LXMRouter(transport: nodeTransport)
     try router.register(identity: nodeIdentity, transport: nodeTransport)
     // The node accepts stamps of any cost: these tests upload a message with a cost-0 stamp,
-    // and the point under test is peering / ingest, not stamp validation. The reference allows
-    // this—the PROPAGATION_COST_MIN floor applies to the constructor argument, not to later
-    // assignment (`LXMRouter.py:136` vs `:147`). Without it the node demands the default 16
-    // and the upload is rejected before it ever reaches the path being tested.
+    // and they test peering / ingest, not stamp validation. The reference allows this: the
+    // PROPAGATION_COST_MIN floor applies to the constructor argument, not to later assignment
+    // (`LXMRouter.py:136` vs `:147`). Without it the node demands the default 16 and the
+    // upload is rejected before it ever reaches the path being tested.
     router.propagationStampCost = 0
     try router.enablePropagation(storagePath: tempDir)
     retained.append(router)
@@ -350,8 +350,8 @@ final class PropagationPeeringTests: XCTestCase {
     let propagationDestination = try XCTUnwrap(router.propagationDestination)
     nodeTransport.register(destination: propagationDestination)
 
-    // The remote's propagation destination—what the reference keys the peer table by
-    // (`LXMRouter.py:2350-2351`).
+    // The remote's propagation destination: what the reference keys the peer table
+    // by (`LXMRouter.py:2350-2351`).
     let remotePropagationHash = try Destination(
       identity: remoteIdentity, direction: .out,
       kind: .single, appName: appName,

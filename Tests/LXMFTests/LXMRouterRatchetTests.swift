@@ -14,7 +14,7 @@ import XCTest
 @testable import LXMF
 
 /// Tests for LXMRouter.enforceRatchets.
-/// Python reference (LXMRouter.py lines 91, 139, 335–345):
+/// Python reference (LXMRouter.py lines 91, 139, 335 to 345):
 ///   LXMRouter.__init__(enforce_ratchets=False)
 ///   delivery_destination.enable_ratchets(path)
 ///   if self.enforce_ratchets: delivery_destination.enforce_ratchets()

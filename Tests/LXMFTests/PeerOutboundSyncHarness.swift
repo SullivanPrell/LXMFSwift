@@ -36,7 +36,7 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
   let interfaceA: PeerSyncLoopInterface
   let interfaceB: PeerSyncLoopInterface
 
-  /// A's peer entry for B—the one an outbound sync runs against.
+  /// A's peer entry for B: the one an outbound sync runs against.
   var peerB: LXMPeer { routerA.peers[bPropagationHash]! }
 
   private let tempDir: String
@@ -48,17 +48,16 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
   ///   - test: the test case the harness waits on.
   ///   - tempDir: the directory both routers store messages under.
   ///   - peeringCost: the cost B advertises, which A must satisfy with real
-  ///     proof of work. Capped hard—see the `precondition` below.
+  ///     proof of work. Capped hard; see the `precondition` below.
   ///   - syncStrategy: the strategy B syncs with.
   /// - Throws: An error raised while building either router.
   init(
     test: XCTestCase, tempDir: String, peeringCost: Double = 4,
     syncStrategy: LXMSyncStrategy = .persistent
   ) throws {
-    // A test that accidentally takes the default cost of 18 (`LXMRouter.py:50`) runs ~2^18
-    // SHA-256 over a 6400-byte workblock per peering and looks like a hang. The next person
-    // "fixes" it by hand-assigning a peering key—which reintroduces exactly the fabricated
-    // fixture that made "no writer exists anywhere in Sources/" invisible for a year.
+    // A test that takes the default cost of 18 (`LXMRouter.py:50`) runs ~2^18 SHA-256 over
+    // a 6400-byte workblock per peering and looks like a hang. Don't assign a peering key
+    // by hand instead, because then nothing tests that a key gets generated.
     precondition(
       peeringCost <= 8,
       "peering PoW in a test must stay cheap; hand-assigning a key is not the fix")
@@ -82,9 +81,9 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
 
     // Both nodes accept a stamp of any value: `minCost = max(0, cost - flexibility) = 0`
     // (`LXMRouter.swift:2258`), so the cost-0 stamps these tests store are offered and
-    // ingested. The point under test is the sync machine, not stamp economics—and the
-    // reference allows it, since PROPAGATION_COST_MIN clamps the constructor argument, not a
-    // later assignment (`LXMRouter.py:136` vs `:147`).
+    // ingested. This tests the sync machine, not stamp economics, and the reference allows
+    // it, since PROPAGATION_COST_MIN clamps the constructor argument, not a later assignment
+    // (`LXMRouter.py:136` vs `:147`).
     for router in [routerA, routerB] {
       router.propagationStampCost = 0
       router.propagationStampCostFlexibility = 0
@@ -121,7 +120,7 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
   /// Announce B to A over the wire, so A learns B's identity, its terms and a path to it.
   ///
   /// Through the real announce handler rather than `routerA.peer(destinationHash:…)`, because
-  /// that is the path that feeds `peeringCost` into the peer—and a peer with no cost never
+  /// that is the path that feeds `peeringCost` into the peer, and a peer with no cost never
   /// generates a key, which is the first guard the machine hits.
   @discardableResult
   func announceBToA() throws -> LXMPeer {
@@ -137,8 +136,8 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
     let destination = try XCTUnwrap(router.propagationDestination)
     // `Transport.announce`, not `router.announcePropagationNode()`: `Destination.announce`
     // resolves its transport from `Reticulum.shared` (`Destination.swift:510`) and silently
-    // returns nil when there is none. Two independent transports is precisely the topology
-    // here. The app data is the router's own, so what travels is what a real node advertises.
+    // returns nil when there is none. Two independent transports is the topology here. The
+    // app data is the router's own, so what travels is what a real node advertises.
     _ = try transport.announce(
       destination: destination,
       appData: router.getPropagationNodeAppData())
@@ -148,7 +147,7 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
   // MARK: - The message store
 
   /// Store a message in `router` through the real ingest path, and mark it unhandled for every
-  /// peer—which is what `addToMessageStore` plus peer distribution does in production.
+  /// peer, which is what `addToMessageStore` plus peer distribution does in production.
   ///
   /// Returns the transient ID. The body is unique per call so two messages never collide.
   @discardableResult
@@ -183,9 +182,8 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
 
   /// Poll until `condition` holds, then return true; false on timeout.
   ///
-  /// Polling, not an expectation, because the thing being waited on is a dictionary in another
-  /// router with no callback to hang a fulfilment off—and inventing one would mean adding a
-  /// production hook that exists only for this suite.
+  /// Polling, not an expectation, because the wait is on a dictionary in another router, which
+  /// has no callback.
   @discardableResult
   func waitUntil(
     _ description: String, timeout: TimeInterval = 5.0,
@@ -210,7 +208,7 @@ final class PeerOutboundSyncNetwork: @unchecked Sendable {
 // MARK: - The wire
 
 /// A synchronous loopback pair. `send` delivers on the caller's thread, which is what lets a whole
-/// sync complete inside `Link.initiate`—see the note on `PeerOutboundSyncNetwork`.
+/// sync complete inside `Link.initiate`; see the note on `PeerOutboundSyncNetwork`.
 // `@unchecked Sendable`: a test double whose fields are set before any traffic.
 final class PeerSyncLoopInterface: Interface, @unchecked Sendable {
   let name: String

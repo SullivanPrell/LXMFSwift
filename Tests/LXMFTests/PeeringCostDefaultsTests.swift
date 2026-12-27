@@ -142,7 +142,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
     try router.enablePropagation(storagePath: tempDir)
 
     // Field 5 of the announce is `[stamp_cost, flexibility, peering_cost]`
-    // (`LXMRouter.py:327`)—decoded here exactly as a remote peer decodes it.
+    // (`LXMRouter.py:327`), decoded here as a remote peer decodes it.
     let announce = try XCTUnwrap(
       PropagationNodeAnnounce(appData: router.getPropagationNodeAppData()),
       "the node's own announce data must decode as a peer reads it")

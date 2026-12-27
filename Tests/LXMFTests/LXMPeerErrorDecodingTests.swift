@@ -37,7 +37,7 @@ final class LXMPeerErrorDecodingTests: XCTestCase {
 
   func testAHandBuiltIntIsAlsoRecognised() {
     // Swift's own encoder and Python's agree on the wire form, but a value constructed in
-    // memory as `.int` must decode too—that is what this package's own handlers return.
+    // memory as `.int` must decode too. That is what this package's own handlers return.
     XCTAssertEqual(LXMPeerError(msgPack: .int(0xF6)), .throttled)
     XCTAssertEqual(LXMPeerError(msgPack: .uint(0xF6)), .throttled)
   }

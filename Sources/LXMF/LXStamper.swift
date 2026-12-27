@@ -80,17 +80,18 @@ public enum LXStamper: Sendable {
   ///
   /// Both Python sites agree on that order even though they name the halves differently:
   ///
-  /// - the generator (`LXMPeer.py:258`) builds `self.identity.hash + self.router.identity.hash`
-  ///—the *remote peer it is dialling* first, itself second;
-  /// - the validator (`LXMRouter.py:2300`) builds `self.identity.hash + remote_identity.hash`
-  ///—*itself* first, the sender second.
+  /// - the generator (`LXMPeer.py:258`) builds `self.identity.hash + self.router.identity.hash`:
+  /// the *remote peer it is dialling* first, itself second;
+  /// - the validator (`LXMRouter.py:2300`) builds `self.identity.hash + remote_identity.hash`:
+  /// *itself* first, the sender second.
   ///
   /// Both are receiver-then-sender. The argument labels here state which is which so the two
   /// call sites cannot silently disagree.
   ///
-  /// These are **Identity** hashes—`Identity.truncated_hash(public_key)`, 16 bytes
-  /// (`RNS/Identity.py:784`)—not destination hashes. An `LXMPeer` is keyed by its *propagation
-  /// destination* hash, so the identity must be recalled from the transport first.
+  /// These are **Identity** hashes, `Identity.truncated_hash(public_key)`, 16 bytes
+  /// (`RNS/Identity.py:784`), not destination hashes. An `LXMPeer` is keyed by its
+  /// *propagation destination* hash, so the identity must be recalled from the transport
+  /// first.
   public static func peeringID(receiverIdentityHash: Data, senderIdentityHash: Data) -> Data {
     receiverIdentityHash + senderIdentityHash
   }

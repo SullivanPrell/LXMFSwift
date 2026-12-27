@@ -190,8 +190,8 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// The reference's own path—a postponing `sync()` is what starts generation—must go
-  /// through the same gate, so a job loop firing every 24 seconds cannot pile up proofs of work.
+  /// The reference's own path (a postponing `sync()` is what starts generation) must go through
+  /// the same gate, so a job loop firing every 24 seconds cannot pile up proofs of work.
   func testRepeatedSyncPassesDoNotPileUpGenerations() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -404,7 +404,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, value, _, _, _ in
       captured.wrappedValue = value
-      return .bool(false)  // "I have everything"—ends the sync cleanly
+      return .bool(false)  // "I have everything": ends the sync cleanly
     }
 
     let tid = try net.storeMessage(in: net.routerA, size: 400)
@@ -497,8 +497,8 @@ final class PeerOutboundSyncTests: XCTestCase {
   /// `ERROR_INVALID_KEY` must **not** be read as "the peer wants nothing".
   ///
   /// Python has no branch for it: the int falls into `for tid in response` and raises, landing
-  /// in the except at `:482-490`. Doing nothing is not an option here—the `default` arm this
-  /// replaces marked every offered message handled, which loses them silently.
+  /// in the except at `:482-490`. A `default` arm that marked every offered message handled
+  /// would lose them silently.
   func testAnInvalidKeyResponseKeepsTheMessagesUnhandled() throws {
     let peer = try syncAgainst(response: .uint(UInt64(LXMPeerError.invalidKey.rawValue)))
 
@@ -549,11 +549,11 @@ final class PeerOutboundSyncTests: XCTestCase {
 
   /// A peer that answers `ERROR_NO_IDENTITY` to *everything* must not be retried forever.
   ///
-  /// Python re-identifies unconditionally and would loop against such a peer; it merely looks
+  /// Python re-identifies unconditionally and would loop against such a peer; it looks
   /// bounded there because CPython cannot deliver a response from inside `link.request`, so
-  /// each retry starts a fresh stack. Over a synchronous transport—a loopback interface, or
-  /// two routers in one process—the same code recurses until the stack overflows, which is
-  /// a crash rather than a slow loop.
+  /// each retry starts a fresh stack. Over a synchronous transport (a loopback interface, or
+  /// two routers in one process) the same code recurses until the stack overflows, which is a
+  /// crash rather than a slow loop.
   func testAPeerThatAlwaysRefusesIdentificationIsGivenUpOn() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -624,7 +624,7 @@ final class PeerOutboundSyncTests: XCTestCase {
   /// The resource carries `[timestamp, [fileBytes…]]` with the on-disk bytes **verbatim**,
   /// propagation stamp included.
   ///
-  /// The client `/get` path deliberately strips it; this one must not.
+  /// The client `/get` path strips it; this one must not.
   func testTheResourcePayloadIsATimestampAndVerbatimFileBytes() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -632,9 +632,9 @@ final class PeerOutboundSyncTests: XCTestCase {
     let tid = try net.storeMessage(in: net.routerA, size: 400)
     let onDisk = try net.storedBytes(in: net.routerA, transientID: tid)
 
-    // Chained onto B's real handler, not substituted for it: that handler is what sets
+    // Chained onto B's real handler, not substituted for it: that handler sets
     // `resourceStrategy = .acceptApp`, and a replacement that omits it makes B refuse the
-    // resource—the test would then fail for a reason that has nothing to do with the payload.
+    // resource, and the test would fail for a reason unrelated to the payload.
     let captured = Locked<Data?>(wrappedValue: nil)
     let realHandler = net.routerB.propagationDestination?.onLinkEstablished
     net.routerB.propagationDestination?.onLinkEstablished = { link in
@@ -773,7 +773,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, link, _ in
       responderLink.wrappedValue = link
-      return nil  // no response—the sync is left hanging
+      return nil  // no response: the sync is left hanging
     }
 
     net.routerA.syncPeers()
@@ -804,7 +804,8 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertTrue(peer.generatePeeringKey())
     _ = try net.storeMessage(in: net.routerA, size: 400)
 
-    // Accept the link, never answer—the peer is stuck in `.requestSent` with a live link.
+    // Accept the link, never answer: the peer is stuck in `.requestSent` with a live
+    // link.
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, _, _ in nil }
@@ -817,7 +818,7 @@ final class PeerOutboundSyncTests: XCTestCase {
 
     // Reap with a zero inactivity budget rather than waiting out the real 180 s: the budget
     // is the router's constant in production and an argument here, so the test exercises the
-    // real reap path rather than a shortcut through it.
+    // real reap path.
     net.routerA.cleanLinks(peerSyncMaxInactivity: 0)
 
     XCTAssertEqual(
@@ -922,9 +923,9 @@ final class PeerOutboundSyncTests: XCTestCase {
   func testAMissingSyncLimitFallsBackToTheTransferLimit() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
-    // `.some(nil)` is "clear it", not `nil`—a bare `nil` against a doubly optional parameter
-    // binds to the outer `.none`, which means "leave unchanged". That is the whole reason the
-    // parameter is doubly optional; see `seedAnnouncedTerms`.
+    // `.some(nil)` is "clear it", not `nil`: a bare `nil` against a doubly optional parameter
+    // binds to the outer `.none`, which means "leave unchanged". That is why the parameter is
+    // doubly optional; see `seedAnnouncedTerms`.
     peer.seedAnnouncedTerms(propagationTransferLimit: 64, propagationSyncLimit: .some(nil))
 
     let restored = try XCTUnwrap(LXMPeer.from(bytes: peer.toBytes(), router: net.routerA))

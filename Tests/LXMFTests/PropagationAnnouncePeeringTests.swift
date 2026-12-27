@@ -106,8 +106,8 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
   func testAPathResponseDoesNotCreateAPeer() throws {
     let net = try makeTwoNodes()
     // Without a known path this passes whatever the handler does, because an unknown hop count
-    // already fails the depth test—the assertion would then be about path knowledge and not
-    // about path responses at all. Seeding the path leaves exactly one reason to refuse.
+    // already fails the depth test, so the assertion would test path knowledge, not path
+    // responses. Seeding the path leaves exactly one reason to refuse.
     net.movePathToRemote(hops: 1)
 
     net.deliverAnnounceDirectly(isPathResponse: true)
@@ -147,9 +147,9 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
       "precondition: the remote is a peer")
 
     // The mesh grew: the remote is now reachable only via a longer path than
-    // `autopeerMaxdepth` allows. The default depth is left alone—moving the *node* is what
-    // the reference's branch is about, and lowering the setting instead would pass against an
-    // implementation that read the setting once at peering time.
+    // `autopeerMaxdepth` allows. The default depth is left alone, because moving the *node*
+    // is what the reference's branch is about, and lowering the setting instead would pass
+    // against an implementation that read the setting once at peering time.
     net.movePathToRemote(hops: UInt8(net.node.autopeerMaxdepth + 1))
     net.deliverAnnounceDirectly()
 
@@ -300,10 +300,10 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
     ///
     /// Announced through `Transport.announce` rather than `router.announcePropagationNode()`
     /// because `Destination.announce` resolves its transport from `Reticulum.shared`
-    /// (`Destination.swift:510`) and returns nil when there is none—two independent
-    /// `Transport` instances is exactly the topology a peering test needs, and in it the
-    /// router's own announce method is a silent no-op. The app data is the router's, so what
-    /// travels is what a real node advertises.
+    /// (`Destination.swift:510`) and returns nil when there is none. Two independent
+    /// `Transport` instances is the topology a peering test needs, and in it the router's
+    /// own announce method is a silent no-op. The app data is the router's, so what travels
+    /// is what a real node advertises.
     func announceRemote() throws {
       let dest = try XCTUnwrap(remote.propagationDestination)
       // `enablePropagation` already announced, and a re-announce reaches the handlers only
@@ -320,14 +320,14 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
 
     /// Hand an announce to the public handler with a chosen `isPathResponse` and node state.
     ///
-    /// Only for the cases the wire cannot produce on demand—a path response, and a node
-    /// announcing that it has *stopped* propagating. `testAnAnnounceFromAPropagationNodeCreatesAPeer`
-    /// establishes that the registered handlers reach the same router method, so these are the
-    /// same code path with one input varied.
-    /// `timebase` defaults to a moment in the near future because `unpeer` refuses an
-    /// announce older than the peering it would break (`LXMRouter.py:2049-2057`)—a fixed
-    /// literal here would be older than the timebase the real announce carried, so the
-    /// unpeer cases would pass for the wrong reason: stale, not disqualified.
+    /// Only for the cases the wire cannot produce on demand: a path response, and a node announcing
+    /// that it has *stopped* propagating. `testAnAnnounceFromAPropagationNodeCreatesAPeer`
+    /// establishes that the registered handlers reach the same router method, so these are the same
+    /// code path with one input varied.
+    /// `timebase` defaults to a moment in the near future because `unpeer` refuses an announce
+    /// older than the peering it would break (`LXMRouter.py:2049-2057`). A fixed literal here would
+    /// be older than the timebase the real announce carried, so the unpeer cases would pass for the
+    /// wrong reason: stale, not disqualified.
     func deliverAnnounceDirectly(
       nodeState: Bool = true,
       isPathResponse: Bool = false,
@@ -374,7 +374,7 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
       test.wait(for: [queued], timeout: 5.0)
       // `send` also kicks off `processOutbound()` on that same background task, and it
       // writes `nextDeliveryAttempt` too. Settle before returning, so the caller's timer is
-      // set after the last writer other than the announce trigger has finished—otherwise
+      // set after the last writer other than the announce trigger has finished. Otherwise
       // the assertion races the queueing that set it up.
       let settled = test.expectation(description: "outbound processing settled")
       DispatchQueue.global().asyncAfter(deadline: .now() + 0.4) { settled.fulfill() }

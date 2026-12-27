@@ -45,8 +45,8 @@ final class PeerRotationTests: XCTestCase {
     return bytes
   }
 
-  /// A peer that has been tried, is reachable and idle, and has been offered messages—the
-  /// shape rotation considers.
+  /// A peer that has been tried, is reachable and idle, and has been offered messages,
+  /// the shape rotation considers.
   ///
   /// Anything a test wants different, it sets afterwards.
   @discardableResult
@@ -126,8 +126,8 @@ final class PeerRotationTests: XCTestCase {
     let untried = router.peers[hash(0)]!
     untried.seedStatistics(offered: 0)
     untried.seedStatistics(outgoing: 0)
-    // Someone must be droppable, or this passes for the wrong reason—and its acceptance
-    // rate must be *above* zero. `acceptanceRate` returns 0.0 for a peer offered nothing, so a
+    // Someone must be droppable, or this passes for the wrong reason, and its acceptance rate
+    // must be *above* zero. `acceptanceRate` returns 0.0 for a peer offered nothing, so a
     // droppable peer that also scores 0.0 ties with `untried`, and Swift's sort is not stable:
     // the outcome would depend on which of the two the tie-break happened to pick. Measured:
     // with both at 0.0 this test passed even with the exclusion removed.
@@ -147,7 +147,7 @@ final class PeerRotationTests: XCTestCase {
   func testNobodyIsDroppedWhenEveryCandidateIsAboveTheFloor() {
     let router = makeRouter()
     fullTable(router)
-    // Worst peer accepts 60%—above ROTATION_AR_MAX (50%).
+    // Worst peer accepts 60%: above ROTATION_AR_MAX (50%).
     router.peers[hash(0)]!.seedStatistics(outgoing: 6)
 
     router.rotatePeers()

@@ -30,8 +30,8 @@ import Foundation
 enum PythonPeeringVectors {
 
   /// The peering material: a 16-byte receiver identity hash followed by a 16-byte sender's.
-  /// `bytes(range(16)) * 2`—deliberately two identical halves, so a test that swapped the
-  /// operands would still pass here.
+  /// `bytes(range(16)) * 2`, two identical halves, so a test that swapped the operands
+  /// would still pass here.
   ///
   /// Operand *order* is pinned separately, against real
   /// identities, by `testPeeringIDIsReceiverThenSenderAndIs32Bytes`.
@@ -73,7 +73,7 @@ enum PythonPeeringVectors {
   /// Every `LXMPeer.ERROR_*` as Python's umsgpack writes it.
   ///
   /// All eight are above 127, so all
-  /// eight are `uint8` (`0xCC`)—none of them is a msgpack `int`.
+  /// eight are `uint8` (`0xCC`), so none of them is a msgpack `int`.
   static let errorCodeWireForms: [(name: String, code: UInt8, wire: Data)] = [
     ("ERROR_NO_IDENTITY", 0xF0, Data([0xCC, 0xF0])),
     ("ERROR_NO_ACCESS", 0xF1, Data([0xCC, 0xF1])),

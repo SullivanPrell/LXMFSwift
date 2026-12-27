@@ -51,7 +51,7 @@ final class OutboundRetryParityTests: XCTestCase {
 
   // MARK: - Pathless opportunistic pacing
 
-  /// One pathless try, then the path request—with the reference's waits on each side.
+  /// One pathless try, then the path request, with the reference's waits on each side.
   /// `LXMRouter.py:2811-2817` (path request after MAX_PATHLESS_TRIES) and `:2835-2838`
   /// (retry spacing of the try itself).
   func testOnePathlessTryThenPathRequestWithReferenceWaits() throws {
@@ -69,7 +69,7 @@ final class OutboundRetryParityTests: XCTestCase {
       msg.nextDeliveryAttempt - before1, 10, accuracy: 0.5,
       "a failed try is spaced by DELIVERY_RETRY_WAIT = 10 (LXMRouter.py:34,:2838)")
 
-    // Pass 2: attempts == MAX_PATHLESS_TRIES and still no path—request one.
+    // Pass 2: attempts == MAX_PATHLESS_TRIES and still no path, so request one.
     msg.nextDeliveryAttempt = 0
     let before2 = Date().timeIntervalSince1970
     net.router.processOutbound()
@@ -153,8 +153,8 @@ final class OutboundRetryParityTests: XCTestCase {
   /// a message whose path entry outlived the route.
   func testStalePathIsDroppedAndRediscovered() throws {
     // Two transports on a synchronous wire: B announces a delivery destination, so A
-    // holds a real path table entry and can recall B's identity—a path that *looks*
-    // healthy, which is exactly what a stale entry looks like.
+    // holds a real path table entry and can recall B's identity, so the path *looks*
+    // healthy, as a stale one does.
     let transportA = Transport.unstamped()
     let transportB = Transport.unstamped()
     let ifaceA = PeerSyncLoopInterface(name: "a")
@@ -226,8 +226,8 @@ final class OutboundRetryParityTests: XCTestCase {
 // MARK: - Harness
 
 /// One router on one transport with a recording interface and a destination that is
-/// deliberately unknown: no announce is ever processed, so `recall` fails and no path
-/// exists—the exact situation the pathless retry ladder exists for.
+/// unknown: no announce is ever processed, so `recall` fails and no path exists, the
+/// exact situation the pathless retry ladder exists for.
 // `@unchecked Sendable`: a test harness whose fields are set before any traffic.
 final class SingleNode: @unchecked Sendable {
   let transport = Transport.unstamped()

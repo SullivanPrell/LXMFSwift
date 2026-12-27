@@ -146,7 +146,7 @@ final class SnapshotSemanticsTests: XCTestCase {
   /// The limit of the guarantee, stated so nobody reads more into it than is there.
   ///
   /// A peer-table snapshot copies the *dictionary*. Its elements are `LXMPeer` references, and
-  /// two snapshots taken at different times hand back the same objects—which is correct, and
+  /// two snapshots taken at different times hand back the same objects, which is correct, and
   /// is why `LXMPeer`'s own properties had to be converted in the same change. A snapshot of a
   /// table of classes is not a deep copy and does not pretend to be one.
   func testAPeerTableSnapshotSharesItsPeerObjects() throws {

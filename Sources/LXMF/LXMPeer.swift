@@ -15,7 +15,7 @@ import ReticulumSwift
 
 /// A single stored message in the propagation node's message store.
 ///
-/// Mirrors Python's `propagation_entries` list format (index 0–6).
+/// Mirrors Python's `propagation_entries` list format (index 0 to 6).
 public struct PropagationEntry: Sendable {
   /// [0] Destination hash (16 bytes) the message is addressed to.
   public let destinationHash: Data
@@ -99,7 +99,7 @@ extension LXMPeerError {
   }
 }
 
-/// Peer sync strategy—lazy (on-demand) or persistent (continuous).
+/// Peer sync strategy: lazy (on-demand) or persistent (continuous).
 ///
 /// Mirrors Python's `LXMPeer.STRATEGY_*` constants.
 public enum LXMSyncStrategy: Int, Equatable, Sendable {
@@ -255,11 +255,9 @@ public final class LXMPeer: @unchecked Sendable {
   /// Lock-guarded on read as well as write: `syncPeers` ranks its candidate pool by this from
   /// the job thread (`LXMRouter.swift:3060`) while `resourceConcluded` writes it from a
   /// resource-callback thread.
-  /// The setter is `internal`, unlike the machine's own state, and the distinction is
-  /// deliberate: seeding a measured *rate* does not fake having driven a sync. `syncPeers`
-  /// ranks its candidate pool by this, and testing that ranking needs peers with different
-  /// rates. Faking a peering key, a link or an in-flight offer would fake the machine—those
-  /// are `private`.
+  /// The setter is `internal`, unlike the machine's own state, because testing that ranking
+  /// needs peers with different rates. The peering key, the link and the in-flight offer are
+  /// `private`.
   public internal(set) var syncTransferRate: Double {
     get {
       peerLock.lock()
@@ -350,7 +348,7 @@ public final class LXMPeer: @unchecked Sendable {
   ///
   /// Single-flight is otherwise unobservable:
   /// eight redundant generations and one produce the same key. Lock-guarded for the same reason
-  /// as `peeringKey`—it is incremented from whichever thread got through the gate.
+  /// as `peeringKey`. It is incremented from whichever thread got through the gate.
   public private(set) var peeringKeyGenerationsStarted: Int {
     get {
       peerLock.lock()
@@ -654,14 +652,13 @@ public final class LXMPeer: @unchecked Sendable {
   ///     threading.Thread(target=lambda: peer.sync(), daemon=True).start()
   /// ```
   ///
-  /// That one line is the entire consumer-side write surface of Python's LXMF—`lxmd`,
-  /// `Handlers.py` and the rest of NomadNet assign to nothing on a router or a peer. So making
-  /// the guarded properties read-only cost exactly one capability, and this restores it as the
-  /// intent rather than as the field assignment.
+  /// That line is the only write a consumer of Python's LXMF makes: `lxmd`, `Handlers.py` and
+  /// the rest of NomadNet assign to nothing on a router or a peer. The guarded properties are
+  /// read-only here, so this method takes its place.
   ///
   /// It does not start the sync; Python's caller spawns a thread for `sync()`, which is public
-  /// here too. Nor does it clear `syncBackoff`—Python's line does not, and a manual nudge that
-  /// silently reset the backoff would retry a failing peer at the base interval forever.
+  /// here too. Nor does it clear `syncBackoff`. Python's line does not, and a manual nudge
+  /// that reset the backoff would retry a failing peer at the base interval forever.
   ///
   /// The grace check belongs to the caller, as it does in Python, and `lastSyncAttempt` stays
   /// publicly readable for it.
@@ -734,8 +731,8 @@ public final class LXMPeer: @unchecked Sendable {
     }
 
     // The peering key, as Python's two-element list (`:113-114`). Without this every restart
-    // redoes a full proof of work for every peer—minutes each at the default cost of 18—and
-    // the node cannot sync to anyone until it finishes.
+    // redoes a full proof of work for every peer (minutes each at the default cost of 18),
+    // and the node cannot sync to anyone until it finishes.
     if case .array(let parts)? = dict["peering_key"], parts.count == 2,
       case .bytes(let stampBytes) = parts[0]
     {
@@ -750,7 +747,8 @@ public final class LXMPeer: @unchecked Sendable {
     }
     if let v = dblVal("peering_cost") { peer.unsafePeeringCost = v }
 
-    // Handled and unhandled IDs—only add if still in router's propagation_entries
+    // Handled and unhandled IDs: only add if still in router's
+    // propagation_entries
     if case .array(let handledArr) = dict["handled_ids"] {
       for item in handledArr {
         if case .bytes(let tid) = item {
@@ -1062,11 +1060,11 @@ public final class LXMPeer: @unchecked Sendable {
   ///   reads as a bug and is not one: it is Python-to-Python behaviour, already documented at
   ///   `LXMRouter.swift:423-426`, and a Swift node that treated 0 as "free" would sync to peers
   ///   a Python node in the same mesh silently skips.
-  /// - **A key worth less than the cost is discarded, not merely rejected** (`:233-234`). A peer
+  /// - **A key worth less than the cost is discarded, not only rejected** (`:233-234`). A peer
   ///   may raise its cost at any announce; without the reset this node would re-offer the same
   ///   too-cheap key on every pass and be refused with `ERROR_INVALID_KEY` forever.
   ///
-  /// Takes `peerLock`—never call it with the lock held.
+  /// Takes `peerLock`, never call it with the lock held.
   private func peeringKeyReady() -> Bool {
     peerLock.lock()
     defer { peerLock.unlock() }
@@ -1082,14 +1080,14 @@ public final class LXMPeer: @unchecked Sendable {
   /// Port of `LXMPeer.generate_peering_key()` (`LXMPeer.py:242-265`). Returns whether a usable
   /// key is in place when it returns.
   ///
-  /// **Single-flight**, a deliberate deviation from the reference: Python starts a fresh daemon
-  /// thread from every postponed sync pass (`:285-286`), all of which serialise on
-  /// `_peering_key_lock` through a proof of work that takes seconds at the default cost of 18—the
-  /// job loop can queue them faster than they retire. Here the second and later callers see
-  /// the in-flight flag and return immediately.
+  /// **Single-flight**, unlike the reference: Python starts a fresh daemon thread from every
+  /// postponed sync pass (`:285-286`), all of which serialise on `_peering_key_lock` through a
+  /// proof of work that takes seconds at the default cost of 18, so the job loop can queue them
+  /// faster than they retire. Here the second and later callers see the in-flight flag and return
+  /// immediately.
   ///
   /// The proof of work runs with `peerLock` **released**. Identities come from the context, so
-  /// this is also the point at which an unrecallable peer identity stops the attempt—Python
+  /// this is also the point at which an unrecallable peer identity stops the attempt. Python
   /// re-recalls here and logs (`:252-256`).
   @discardableResult
   func generatePeeringKey() -> Bool {
@@ -1098,10 +1096,10 @@ public final class LXMPeer: @unchecked Sendable {
       peerLock.unlock()
       return false
     }
-    // Any existing key is accepted here, exactly as Python does (`:245`)—**not**
-    // `key.value >= cost`. Deciding a key's sufficiency is `peeringKeyReady()`'s job, and it
-    // discards one that has fallen short. Re-deciding it here would make that discard dead
-    // code, and dead code is how the reset stops being tested.
+    // Any existing key is accepted here, as Python does (`:245`), **not** `key.value >=
+    // cost`. Deciding a key's sufficiency is `peeringKeyReady()`'s job, and it discards one
+    // that has fallen short. Re-deciding it here would make that discard dead code, and dead
+    // code is how the reset stops being tested.
     if unsafePeeringKey != nil {
       peerLock.unlock()
       return true
@@ -1122,7 +1120,8 @@ public final class LXMPeer: @unchecked Sendable {
 
     guard let ctx = router?.makePeerSyncContext(for: self) else { return false }
 
-    // receiver ‖ sender—the peer being dialled first, this node second (`:258`).
+    // receiver ‖ sender: the peer being dialled first, this node second
+    // (`:258`).
     let material = LXStamper.peeringID(
       receiverIdentityHash: ctx.peerIdentity.hash,
       senderIdentityHash: ctx.routerIdentity.hash)
@@ -1150,8 +1149,8 @@ public final class LXMPeer: @unchecked Sendable {
     // The router writes the announce-negotiated fields from the announce-callback thread through
     // `adoptAnnouncedTerms`, under `peerLock`.
     //
-    // Read under the lock, then release it before `peeringKeyReady()`—that self-locks, and
-    // `peerLock` is a non-reentrant `NSLock`.
+    // Read under the lock, then release it before `peeringKeyReady()`. That self-locks,
+    // and `peerLock` is a non-reentrant `NSLock`.
     peerLock.lock()
     let stampCostsKnown =
       unsafePropagationStampCost != nil
@@ -1226,12 +1225,12 @@ public final class LXMPeer: @unchecked Sendable {
     case .idle:
       // ---- ORDERING A: commit every field a callback can read, *then* dial. ----
       //
-      // Over a synchronous transport `Link.initiate` and the `onEstablished` assignment
-      // below can run the entire machine—identify, offer, response, resource, teardown—before
-      // either returns. A `state = …` written after one of them stomps a later
-      // transition, and `syncPeers` only ever selects `.idle` (`LXMRouter.swift:3038`), so
-      // the peer is then never dialled again. There must be no state write after the
-      // callouts in this branch.
+      // Over a synchronous transport `Link.initiate` and the `onEstablished` assignment below
+      // can run the entire machine (identify, offer, response, resource, teardown) before
+      // either returns. A `state = …` written after one of them stomps a later transition,
+      // and `syncPeers` only ever selects `.idle` (`LXMRouter.swift:3038`), so the peer is
+      // then never dialled again. There must be no state write after the callouts in this
+      // branch.
       unsafeSyncBackoff += LXMPeer.syncBackoffStep
       unsafeNextSyncAttempt = now + unsafeSyncBackoff
       unsafeState = .linkEstablishing
@@ -1281,7 +1280,7 @@ public final class LXMPeer: @unchecked Sendable {
   private func syncLinkEstablished(_ link: Link, _ ctx: PeerSyncContext) {
     // Mandatory. The peer keys both its peering-key check and its throttle off the remote
     // identity, and answers an unidentified link with `ERROR_NO_IDENTITY`
-    // (`LXMRouter.swift:3110`)—so without this nothing ever transfers.
+    // (`LXMRouter.swift:3110`), so without this nothing ever transfers.
     try? link.identify(as: ctx.routerIdentity)
 
     if let rate = link.getEstablishmentRate() {  // already bits/s (`Link.swift:1229`)
@@ -1292,14 +1291,13 @@ public final class LXMPeer: @unchecked Sendable {
 
     peerLock.lock()
     unsafeState = .linkReady
-    // Required, not cosmetic: the re-entrant `sync()` below re-evaluates `now >
-    // nextSyncAttempt`, and the `.idle` branch has just pushed that a backoff step into the
-    // future. Without the reset the pump fails its own gate and the link idles until the
-    // reaper collects it (`:541`).
+    // Required: the re-entrant `sync()` below re-evaluates `now > nextSyncAttempt`, and the
+    // `.idle` branch has just pushed that a backoff step into the future. Without the reset
+    // the pump fails its own gate and the link idles until the reaper collects it (`:541`).
     unsafeNextSyncAttempt = 0
     peerLock.unlock()
 
-    sync()  // `:542`—re-entry 1
+    sync()  // `:542`: re-entry 1
   }
 
   /// The sync link went away, for any reason.
@@ -1321,11 +1319,11 @@ public final class LXMPeer: @unchecked Sendable {
   /// Tear down a sync link that has gone quiet, and release the peer.
   ///
   /// Called only from `LXMRouter.cleanLinks()`. A peer's own sync link is in neither
-  /// `directLinks` nor `activePropagationLinks`, so nothing else collects it—and Python
-  /// leaves these to the RNS watchdog. It covers the four stalls that otherwise wedge a peer
-  /// out of `syncPeers` selection forever: `.linkReady` after an offer that had nothing left to
-  /// send (`:381-383`), `.responseReceived` after `ERROR_NO_ACCESS` (`:419`) or
-  /// `ERROR_THROTTLED` (`:425`), and `.requestSent` after a send that failed.
+  /// `directLinks` nor `activePropagationLinks`, so nothing else collects it, and Python leaves
+  /// these to the RNS watchdog. It covers the four stalls that otherwise wedge a peer out of
+  /// `syncPeers` selection forever: `.linkReady` after an offer that had nothing left to send
+  /// (`:381-383`), `.responseReceived` after `ERROR_NO_ACCESS` (`:419`) or `ERROR_THROTTLED`
+  /// (`:425`), and `.requestSent` after a send that failed.
   func reapStalledSyncLink(maxInactivity: TimeInterval) {
     peerLock.lock()
     let current = link
@@ -1333,7 +1331,7 @@ public final class LXMPeer: @unchecked Sendable {
     peerLock.unlock()
 
     guard isStalled, let current, current.noDataFor() > maxInactivity else { return }
-    try? current.teardown()  // callout—may re-enter syncLinkClosed
+    try? current.teardown()  // callout: may re-enter syncLinkClosed
     peerLock.lock()
     link = nil
     unsafeState = .idle
@@ -1345,8 +1343,8 @@ public final class LXMPeer: @unchecked Sendable {
   /// Choose what to offer this peer, applying its advertised limits.
   ///
   /// Port of the `LINK_READY` branch of `LXMPeer.sync()` (`LXMPeer.py:327-388`). Returns `nil`
-  /// when nothing survives—Python returns there with the link still open and `state` still
-  /// `LINK_READY` (`:381-383`), and so does this; `reapStalledSyncLink` is what rescues it.
+  /// when nothing survives. Python returns there with the link still open and `state` still
+  /// `LINK_READY` (`:381-383`), and so does this; `reapStalledSyncLink` rescues it.
   private func buildOffer(_ ctx: PeerSyncContext) -> [Data]? {
     // The link is up and answering, which is itself proof of life (`:328-330`). Committed
     // before any of the work below, because the reference commits it before the work below.
@@ -1383,12 +1381,12 @@ public final class LXMPeer: @unchecked Sendable {
     for tid in purgedIDs { removeUnhandledMessage(tid) }
     for tid in lowValueIDs { removeUnhandledMessage(tid) }
 
-    // Ascending weight—`priorityWeight * ageWeight * size` (`LXMRouter.py:1056-1067`), not
-    // receive time. With a per-sync limit the order decides what fits.
+    // Ascending weight, `priorityWeight * ageWeight * size` (`LXMRouter.py:1056-1067`),
+    // not receive time. With a per-sync limit the order decides what fits.
     candidates.sort { $0.weight < $1.weight }
 
-    let perMessageOverhead = 16  // `:359`—really 2 bytes, held higher deliberately
-    var cumulative = 24  // `:360`—highest reasonable binary structure overhead
+    let perMessageOverhead = 16  // `:359`: 2 bytes on the wire, held higher as Python does
+    var cumulative = 24  // `:360`: highest reasonable binary structure overhead
     var offerIDs: [Data] = []
 
     for candidate in candidates {
@@ -1402,7 +1400,8 @@ public final class LXMPeer: @unchecked Sendable {
         removeUnhandledMessage(candidate.id)
         continue
       }
-      // Over the per-sync budget: skipped, not dropped—a later sync carries it (`:375`).
+      // Over the per-sync budget, so it's skipped, not dropped: a later sync carries it
+      // (`:375`).
       if let limit = syncLimit, nextSize >= Int(limit * 1000) { continue }
 
       cumulative += transferSize
@@ -1443,7 +1442,7 @@ public final class LXMPeer: @unchecked Sendable {
     ])
 
     do {
-      // `nativeValue:`, not `data:`—the latter wraps the payload as msgpack `.bytes`
+      // `nativeValue:`, not `data:`: the latter wraps the payload as msgpack `.bytes`
       // (`LinkRequest.swift:316`) and a Python node rejects that. An offer larger than the
       // link MDU becomes an outbound Resource automatically (`:388`), which at 32-byte IDs
       // is the common case beyond about a dozen messages.
@@ -1468,7 +1467,7 @@ public final class LXMPeer: @unchecked Sendable {
     let link = self.link
     peerLock.unlock()
 
-    if let link { try? link.teardown() }  // callout—may re-enter syncLinkClosed
+    if let link { try? link.teardown() }  // callout: may re-enter syncLinkClosed
 
     peerLock.lock()
     self.link = nil
@@ -1480,8 +1479,7 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Act on what the peer answered.
   ///
-  /// Port of `LXMPeer.offer_response` (`LXMPeer.py:400-490`),
-  /// **with its side effects**—the branches are not merely classified, they are carried out.
+  /// Port of `LXMPeer.offer_response` (`LXMPeer.py:400-490`), including its side effects.
   private func offerResponse(_ data: Data, _ ctx: PeerSyncContext) {
     peerLock.lock()
     unsafeState = .responseReceived
@@ -1535,9 +1533,9 @@ public final class LXMPeer: @unchecked Sendable {
         return
 
       case .invalidKey:
-        // **A Swift-only branch.** Python has none: the integer falls into
-        // `for transient_id in response`, raises `TypeError`, and lands in the except at
-        // `:482-490`—which tears down and resets without touching the messages. Doing
+        // **A Swift-only branch.** Python has none: the integer falls into `for
+        // transient_id in response`, raises `TypeError`, and lands in the except at
+        // `:482-490`, which tears down and resets without touching the messages. Doing
         // that here is not enough, because the key it refused would be re-offered
         // unchanged on every subsequent sync. So the key is discarded and rebuilt, and
         // the offered messages stay **unhandled**: they were not delivered.
@@ -1576,7 +1574,7 @@ public final class LXMPeer: @unchecked Sendable {
         guard case .bytes(let b) = value else { return nil }
         return Data(b)
       }
-      // Anything offered and not asked for, the peer already has from someone else—mark
+      // Anything offered and not asked for, the peer already has from someone else: mark
       // it handled first, so a store that changes underneath cannot lose the bookkeeping
       // (`:443-448`).
       let requestedSet = Set(requested)
@@ -1591,8 +1589,8 @@ public final class LXMPeer: @unchecked Sendable {
     }
 
     guard !wantedIDs.isEmpty else {
-      // Nothing to send. Note `offered` accrues here but the persistent re-sync does not—that
-      // belongs only to a completed transfer (`:475-480`).
+      // Nothing to send. Note `offered` accrues here but the persistent re-sync does not.
+      // That belongs only to a completed transfer (`:475-480`).
       peerLock.lock()
       self.unsafeOffered += offeredIDs.count
       let link = self.link
@@ -1631,9 +1629,9 @@ public final class LXMPeer: @unchecked Sendable {
   ///
   /// Port of `LXMPeer.py:454-471`.
   private func sendWantedMessages(_ ids: [Data], _ ctx: PeerSyncContext) {
-    // Files that vanished between the offer and now are skipped silently, exactly as Python
-    // skips a missing path (`:459-464`). `bodies` can therefore be shorter than `ids`, and
-    // `ids` is still what gets marked handled—faithful to `:469`.
+    // Files that vanished between the offer and now are skipped silently, as Python skips a
+    // missing path (`:459-464`). `bodies` can therefore be shorter than `ids`, and `ids` is
+    // still what gets marked handled: faithful to `:469`.
     let bodies = ids.compactMap { ctx.messageBytes($0) }
     guard !bodies.isEmpty else {
       peerLock.lock()
@@ -1649,8 +1647,8 @@ public final class LXMPeer: @unchecked Sendable {
     }
 
     // `[timestamp, [whole message files]]` (`:466`). Each element is the on-disk file
-    // verbatim—LXMF bytes with the 32-byte propagation stamp still attached—because the
-    // receiver splits the stamp back off and validates it (`LXStamper.py:84-96`).
+    // verbatim (LXMF bytes with the 32-byte propagation stamp still attached), because
+    // the receiver splits the stamp back off and validates it (`LXStamper.py:84-96`).
     let payload = MsgPack.encode(
       .array([
         .double(ctx.now()),
@@ -1673,7 +1671,7 @@ public final class LXMPeer: @unchecked Sendable {
     // ---- ORDERING C: commit the index, then send. ----
     // A synchronous conclusion inside `send` would otherwise find
     // `currentlyTransferringMessages == nil`, take the abort branch below, and leave the
-    // interlock at `:315-317` armed forever—no further sync would ever start.
+    // interlock at `:315-317` armed forever, so no further sync would ever start.
     peerLock.lock()
     currentlyTransferringMessages = ids
     currentSyncTransferStarted = ctx.now()
@@ -1681,8 +1679,8 @@ public final class LXMPeer: @unchecked Sendable {
     peerLock.unlock()
 
     do {
-      // Never `segmentSize:`—the receiver derives its own part count from its view of the
-      // link, and a disagreement means the transfer never completes
+      // Never `segmentSize:`: the receiver derives its own part count from its view of
+      // the link, and a disagreement means the transfer never completes
       // (`ResourceTransfer.swift:406-414`).
       try transfer.send(payload: payload)
     } catch {
@@ -1721,8 +1719,8 @@ public final class LXMPeer: @unchecked Sendable {
     }
 
     guard let transferring else {
-      // Python logs this and then falls into `for transient_id in None` (`:494-498`)—it
-      // is missing the `return` its own log message says it takes.
+      // Python logs this and then falls into `for transient_id in None` (`:494-498`).
+      // It is missing the `return` its own log message says it takes.
       if let link { try? link.teardown() }
       peerLock.lock()
       self.link = nil
@@ -1736,13 +1734,13 @@ public final class LXMPeer: @unchecked Sendable {
       removeUnhandledMessage(tid)
     }
 
-    if let link { try? link.teardown() }  // callout—may re-enter syncLinkClosed
+    if let link { try? link.teardown() }  // callout: may re-enter syncLinkClosed
 
     peerLock.lock()
     self.link = nil
     unsafeState = .idle
-    // Guarded, as Python guards it (`:509`)—an aborted transfer can conclude with no start
-    // time, and dividing by `now - nil` is not a thing that has a sensible answer.
+    // Guarded, as Python guards it (`:509`), because an aborted transfer can conclude with
+    // no start time.
     if let startedAt {
       let elapsed = secondsSince(startedAt)
       if elapsed > 0 {
@@ -1756,7 +1754,7 @@ public final class LXMPeer: @unchecked Sendable {
     unsafeOffered += offerCount
     unsafeOutgoing += transferring.count
     // Uncompressed: `tx_bytes` is what an operator reads to size a link, so it counts the
-    // payload, not what the wire happened to squeeze it to (`:518`).
+    // payload, not its compressed size (`:518`).
     unsafeTxBytes += transfer.dataSize
     currentlyTransferringMessages = nil
     currentSyncTransferStarted = nil

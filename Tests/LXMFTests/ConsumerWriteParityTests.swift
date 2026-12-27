@@ -63,8 +63,8 @@ final class ConsumerWriteParityTests: XCTestCase {
   /// The limit of what it does, pinned so nobody makes it "more helpful" later.
   ///
   /// Python's line sets `next_sync_attempt` and nothing else. The accumulated backoff stays,
-  /// because a manual sync is a one-off nudge and not a declaration that the peer is healthy—if
-  /// this attempt fails too, `sync()` resumes stepping the backoff from where it was. Only a
+  /// because a manual sync is a one-off nudge and not a declaration that the peer is healthy,
+  /// if this attempt fails too, `sync()` resumes stepping the backoff from where it was. Only a
   /// peer announce clears it (`LXMRouter.py:2017-2018`, Swift `clearSyncBackoff()`).
   func testRequestingAnImmediateSyncDoesNotClearTheAccumulatedBackoff() {
     let peer = makePeer()

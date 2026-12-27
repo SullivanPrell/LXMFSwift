@@ -133,7 +133,7 @@ final class LXMTicketIntegrationTests: XCTestCase {
     router.rememberTicket(destinationHash: dst.hash, expiry: expiry, ticket: ticket)
 
     let msg = LXMessage(destination: dst, source: src, content: "With ticket")
-    // Don't set outboundTicket manually—router.send() should do it
+    // Don't set outboundTicket manually: router.send() should do it
     XCTAssertNil(msg.outboundTicket, "outboundTicket must be nil before send()")
 
     // Register source so the destination lookup works
@@ -143,8 +143,8 @@ final class LXMTicketIntegrationTests: XCTestCase {
     do {
       try router.send(msg)
     } catch {
-      // send() may fail (for example, no transport path)—that's fine for this test
-      // Only outboundTicket being set before pack() was called matters here
+      // send() may fail (for example, no transport path). That's fine for this
+      // test: only outboundTicket being set before pack() was called matters here
     }
 
     XCTAssertEqual(

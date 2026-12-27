@@ -46,7 +46,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
     try router.enablePropagation(storagePath: tempDir)
     router.setMessageStorageLimit(megabytes: 100)
 
-    // One shared delivery-destination hash so get-requests actually match entries.
+    // One shared delivery-destination hash so get-requests match entries.
     let destHash = Data(repeating: 0x11, count: LXMessage.destinationLength)
 
     // Pre-generate a pool of messages (some seeded up front, the rest added live).
@@ -79,9 +79,9 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
     let iterations = 1500
 
     // NO single-driver constraint: EVERY worker concurrently (a) drives a
-    // peer-touching operation—flush/sync/addPeer/removePeer/savePeers, which mutate
-    // per-peer internal state (queues + count caches + sync state machine)—AND
-    // (b) hammers the ROUTER PN collections via the request handlers + message store.
+    // peer-touching operation, flush/sync/addPeer/removePeer/savePeers, which mutate
+    // per-peer internal state (queues + count caches + sync state machine), AND (b)
+    // hammers the ROUTER PN collections via the request handlers + message store.
     // Multiple workers therefore land inside the same peer object's
     // processQueues()/sync()/toBytes() at once; only the per-peer lock keeps that
     // from racing/crashing.
@@ -91,7 +91,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
           let m = pool[(w &* 7 &+ i) % pool.count]
           let tid = m.tid
 
-          // (a) Peer-touching driver op—run by ALL workers.
+          // (a) Peer-touching driver op: run by ALL workers.
           switch (w &+ i) % 5 {
           case 0:
             router.enqueueForPeerDistribution(transientID: tid)
@@ -105,7 +105,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
           default: router.savePeers()
           }
 
-          // (b) ROUTER-collection op—concurrent with every other worker's (a).
+          // (b) ROUTER-collection op: concurrent with every other worker's (a).
           switch (w &* 3 &+ i) % 8 {
           case 0:
             router.addToMessageStore(
@@ -240,7 +240,7 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
     }
     // Resolved once, up front. Looking peers up inside the loop would touch `router.peers`
     // concurrently with the router's own writes, and TSan reports only the first race it
-    // finds—the router-table one would mask the peer-property one this test is for.
+    // finds, so the router-table one would mask the peer-property one this test is for.
     let peerObjects: [LXMPeer] = peerHashes.map { router.addPeer(destinationHash: $0) }
 
     let done = expectation(description: "peer-property stress")

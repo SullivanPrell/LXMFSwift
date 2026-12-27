@@ -126,7 +126,7 @@ extension SharedStateInventory {
   /// ```swift
   /// lock.lock()                                   // acquired at depth d
   /// if let existing = entries[id] {
-  ///     lock.unlock()                             // released at depth d+1—one branch only
+  ///     lock.unlock()                             // released at depth d+1: one branch only
   ///     return existing
   /// }
   /// entries[id] = entry                           // still holds the lock
@@ -216,8 +216,8 @@ extension SharedStateInventory {
     "unsafe\(name.prefix(1).uppercased())\(name.dropFirst())"
   }
 
-  /// The first access to `name`—or to its backing store—in `lines` at `line`, as a column,
-  /// or `nil` if neither is there.
+  /// The first access to `name`, or to its backing store, in `lines` at `line`, as a
+  /// column, or `nil` if neither is there.
   static func accessColumn(_ lines: [String], line: Int, property name: String) -> Int? {
     guard line - 1 >= 0, line - 1 < lines.count else { return nil }
     let l = stripComment(lines[line - 1])
@@ -243,8 +243,8 @@ extension SharedStateInventory {
 
   /// Every 1-based line where `name` is touched under `lockName`, ignoring its own declaration.
   ///
-  /// The whole-file search is the point: the invariant is that the owner treats this as
-  /// lock-protected state *somewhere*, not that it does so at one blessed coordinate.
+  /// This searches the whole file because the invariant is that the owner treats this
+  /// as lock-protected state *somewhere*, not on one given line.
   static func lockedAccessLines(_ lines: [String], property name: String, lockName: String) -> [Int]
   {
     let decls = Set(declarationLines(lines, property: name))

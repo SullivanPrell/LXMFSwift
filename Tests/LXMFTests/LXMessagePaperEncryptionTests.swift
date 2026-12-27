@@ -22,7 +22,7 @@ import XCTest
 ///     # lxmf/LXMF/LXMessage.py:449-451
 ///     encrypted_data    = self.__destination.encrypt(self.packed[DESTINATION_LENGTH:])
 ///     self.paper_packed = self.packed[:DESTINATION_LENGTH] + encrypted_data
-///     # :454-458—raises TypeError when len(paper_packed) > PAPER_MDU
+///     # :454-458: raises TypeError when len(paper_packed) > PAPER_MDU
 ///
 /// Ingestion is symmetric (`LXMRouter.py:2549-2552` → `:2503-2504`).
 ///
@@ -42,8 +42,10 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
     return (src, dst)
   }
 
-  /// Base64url-decode the `lxm://` payload, exactly as Python's `ingest_lxm_uri` does
-  /// (`LXMRouter.py:2549`)—this is what anyone who photographs the QR obtains.
+  /// Base64url-decode the `lxm://` payload, as Python's `ingest_lxm_uri` does
+  /// (`LXMRouter.py:2549`).
+  ///
+  /// This is what anyone who photographs the QR obtains.
   private func decodePayload(_ uri: String) throws -> Data {
     let encoded = String(uri.dropFirst("lxm://".count))
       .replacingOccurrences(of: "-", with: "+")
@@ -83,7 +85,8 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
     try msg.pack()
     let payload = try decodePayload(try msg.asURI())
 
-    // The destination hash is public by design—it is how the message is addressed.
+    // The destination hash is public by design, because it is how the message is
+    // addressed.
     XCTAssertEqual(
       Data(payload.prefix(LXMessage.destinationLength)), msg.destinationHash,
       "the first 16 bytes must remain the plaintext destination hash")
@@ -138,7 +141,7 @@ final class LXMessagePaperEncryptionTests: XCTestCase {
       recovered,
       "an unrelated identity must not be able to decrypt the paper payload")
 
-    // Nor by simply reading the blob as a wire-format LXM.
+    // Nor by reading the blob as a wire-format LXM.
     if let asWire = try? LXMessage.unpack(payload) {
       XCTAssertNotEqual(
         asWire.content, Data(secretBody.utf8),

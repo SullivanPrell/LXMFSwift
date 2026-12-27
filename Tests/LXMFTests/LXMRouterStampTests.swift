@@ -196,7 +196,7 @@ final class LXMRouterStampTests: XCTestCase {
   /// send() must auto-configure message.stampCost from stored outbound stamp costs
   /// when the message hasn't set a stamp cost yet.
   ///
-  /// Mirrors Python's handle_outbound() lines 1651–1655.
+  /// Mirrors Python's handle_outbound() lines 1651 to 1655.
   func testSendAutoConfiguresStampCostFromStoredCosts() throws {
     let router = makeRouter()
     let id = Identity()
@@ -222,7 +222,8 @@ final class LXMRouterStampTests: XCTestCase {
     let msg = LXMessage(destination: dstDest, source: srcDest, content: "test")
     XCTAssertNil(msg.stampCost, "message should have no stamp cost before send()")
 
-    // send()—fails with noPropagationNode or similar, but must have set stampCost first.
+    // send(): fails with noPropagationNode or similar, but must have set stampCost
+    // first.
     try? router.send(msg)
 
     XCTAssertEqual(
@@ -251,7 +252,7 @@ final class LXMRouterStampTests: XCTestCase {
       identity: dstId, direction: .in, kind: .single,
       appName: appName, aspects: ["delivery"])
     let msg = LXMessage(destination: dstDest, source: srcDest, content: "test")
-    msg.stampCost = 7  // user-set stamp cost—must not be overridden
+    msg.stampCost = 7  // user-set stamp cost: must not be overridden
 
     try? router.send(msg)
 

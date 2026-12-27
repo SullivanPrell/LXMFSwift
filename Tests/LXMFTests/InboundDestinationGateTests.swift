@@ -37,8 +37,8 @@ final class InboundDestinationGateTests: XCTestCase {
   /// A message for a destination the router doesn't host is dropped.
   ///
   /// A link carries the packed message whole, destination hash included, so a sender can put
-  /// any hash there. With a stamp cost on the real destination, a made-up hash found no cost
-  /// and skipped enforcement.
+  /// any hash there. With a stamp cost on the real destination, a made-up hash would find no
+  /// cost and skip enforcement.
   func testAMessageForADestinationThisRouterDoesNotHostIsDropped() throws {
     let (router, src, dst) = try makeRouter()
     _ = router.setInboundStampCost(destinationHash: dst.hash, stampCost: 8)

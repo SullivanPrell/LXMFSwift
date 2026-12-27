@@ -14,7 +14,7 @@ import XCTest
 
 @testable import LXMF
 
-/// Tests for LXMessage.asQR()—QR code encoding of paper-delivery LXMs.
+/// Tests for LXMessage.asQR(): QR code encoding of paper-delivery LXMs.
 ///
 /// Python reference (LXMessage.py):
 ///   QR_MAX_STORAGE = 2953
@@ -95,7 +95,7 @@ final class LXMessageQRTests: XCTestCase {
     let msg = LXMessage(
       destination: dst, source: src,
       content: "auto-pack", desiredMethod: .paper)
-    // Do NOT call pack() explicitly—asQR() must do it internally
+    // Do NOT call pack() explicitly: asQR() must do it internally
     let image = try msg.asQR()
     XCTAssertNotNil(image, "asQR() must pack automatically if needed")
     XCTAssertNotNil(msg.packed, "packed must be set after asQR()")

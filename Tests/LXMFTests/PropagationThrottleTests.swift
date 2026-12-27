@@ -160,10 +160,9 @@ final class PropagationThrottleTests: XCTestCase {
 
     /// A fresh identified link to the node.
     ///
-    /// Each interaction gets its own, because an invalid-stamp transfer **tears the link
-    /// down** (`LXMRouter.py:2447`)—so a throttled remote's next offer necessarily arrives on
-    /// a new link, exactly as it would on a real mesh. Reusing one link would test a state that
-    /// cannot occur.
+    /// Each interaction gets its own, because an invalid-stamp transfer **tears the link down**
+    /// (`LXMRouter.py:2447`), so a throttled remote's next offer necessarily arrives on a new
+    /// link, as it would on a real mesh. Reusing one link would test a state that cannot occur.
     func connect() throws -> Link {
       let localUp = test.expectation(description: "remote side up")
       let remoteUp = test.expectation(description: "node side up")

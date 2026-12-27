@@ -873,7 +873,7 @@ tri-test gains `test_a_message_uploaded_to_the_swift_node_reaches_the_python_one
 propagation node validates a peering key a Swift node generated, then receives the resource it
 ships. It XFAILs strictly against 1.4.0.
 
-## [1.4.0] - a propagation node that actually peers
+## [1.4.0] - a propagation node that peers
 
 **Requires ReticulumSwift 1.9.0.** A propagation node peers off the announces it hears, and before
 1.9.0 a node also heard its own, so it peered with itself (`ReticulumSwift bugs/047`).

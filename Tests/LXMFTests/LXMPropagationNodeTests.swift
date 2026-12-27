@@ -724,7 +724,7 @@ final class LXMPropagationNodeTests: XCTestCase {
         received: now, msgSize: 200, stampValue: 0))
     XCTAssertEqual(router.getWeight(transientID: tid), 200.0, accuracy: 1.0)
 
-    // Eight days old—two four-day units.
+    // Eight days old: two four-day units.
     let old = fakeHash(0x02)
     router.seedPropagationEntry(
       old,
@@ -826,7 +826,7 @@ final class LXMPropagationNodeTests: XCTestCase {
   }
 
   func testAnnouncePropagationNodeReturnNilIfNoDestination() throws {
-    let router = makeRouter()  // No register() call—no propagation destination
+    let router = makeRouter()  // No register() call: no propagation destination
     let receipt = try router.announcePropagationNode()
     XCTAssertNil(receipt)
   }
@@ -946,8 +946,8 @@ final class LXMPropagationNodeTests: XCTestCase {
     let router = LXMRouter(transport: serverTransport)
     try router.register(identity: serverId, transport: serverTransport)
     // Accept stamps of any cost: this test uploads a cost-0 stamp and is about ingest, not
-    // stamp validation. Legal in the reference—PROPAGATION_COST_MIN clamps the constructor
-    // argument, not later assignment (`LXMRouter.py:136` vs `:147`).
+    // stamp validation. Legal in the reference: PROPAGATION_COST_MIN clamps the
+    // constructor argument, not later assignment (`LXMRouter.py:136` vs `:147`).
     router.propagationStampCost = 0
     try router.enablePropagation(storagePath: tempDir)
 
@@ -1035,8 +1035,8 @@ final class LXMPropagationNodeTests: XCTestCase {
     let router = LXMRouter(transport: serverTransport)
     try router.register(identity: serverId, transport: serverTransport)
     // Accept stamps of any cost: this test uploads a cost-0 stamp and is about ingest, not
-    // stamp validation. Legal in the reference—PROPAGATION_COST_MIN clamps the constructor
-    // argument, not later assignment (`LXMRouter.py:136` vs `:147`).
+    // stamp validation. Legal in the reference: PROPAGATION_COST_MIN clamps the
+    // constructor argument, not later assignment (`LXMRouter.py:136` vs `:147`).
     router.propagationStampCost = 0
     try router.enablePropagation(storagePath: tempDir)
 

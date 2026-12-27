@@ -12,7 +12,8 @@ import LXMF
 import ReticulumSwift
 import XCTest
 
-/// Tests for LXMF Resource delivery—large messages (> 319 bytes content) sent as Resources over links.
+/// Tests for LXMF Resource delivery: large messages (> 319 bytes content) sent as Resources over
+/// links.
 final class LXMRouterResourceTests: XCTestCase {
 
   // 319 = Link.mdu (464) - lxmfOverhead (145). Content at this boundary or below uses .packet.
@@ -37,7 +38,7 @@ final class LXMRouterResourceTests: XCTestCase {
 
   func testExactlyAtLimitUsesPacket() throws {
     let (src, dst, _, _) = try makeDeliveryPair()
-    // Content at exactly linkPacketMaxContent—should still be .packet.
+    // Content at exactly linkPacketMaxContent: should still be .packet.
     let exactContent = String(repeating: "Y", count: Self.linkPacketMaxContent)
     let msg = LXMessage(destination: dst, source: src, content: exactContent)
     try msg.pack()
@@ -62,7 +63,8 @@ final class LXMRouterResourceTests: XCTestCase {
     try msg.pack()
     XCTAssertEqual(msg.representation, .resource)
 
-    // Resource carries the FULL packed bytes (including dest hash)—matches Python LXMessage.__as_resource().
+    // Resource carries the FULL packed bytes (including dest hash). Matches Python
+    // LXMessage.__as_resource().
     let packed = msg.packed!
 
     // Receiver: bind ResourceTransfer on B side, collect assembled payload.
@@ -90,7 +92,7 @@ final class LXMRouterResourceTests: XCTestCase {
     XCTAssertTrue(senderComplete.wrappedValue)
     XCTAssertNotNil(receivedData.wrappedValue)
 
-    // Resource data IS the full packed LXMessage bytes—decode directly.
+    // Resource data IS the full packed LXMessage bytes, so decode directly.
     let decoded = try LXMessage.unpack(receivedData.wrappedValue!)
     XCTAssertEqual(decoded.contentAsString, bigContent)
     XCTAssertEqual(decoded.destinationHash, dst.hash)
@@ -183,8 +185,8 @@ final class LXMRouterResourceTests: XCTestCase {
     bTransport.registeredDestinations[dst.hash]?.onLinkEstablished?(bLink)
 
     // Sender side: send the FULL packed message over the link.
-    // Python DIRECT delivery (link-based) sends self.packed in full—the destination
-    // hash is NOT stripped, so the receiver must NOT prepend it again.
+    // Python DIRECT delivery (link-based) sends self.packed in full. The
+    // destination hash is NOT stripped, so the receiver must NOT prepend it again.
     // (OPPORTUNISTIC delivery strips the dest hash; DIRECT link delivery does not.)
     let body = msg.packed!
     try aLink.send(body)

@@ -12,8 +12,8 @@ import CoreImage
 import Foundation
 import ReticulumSwift
 
-/// An LXMF message—the core envelope of the Lightweight Extensible
-/// Messaging Format.
+/// An LXMF message: the core envelope of the Lightweight Extensible Messaging
+/// Format.
 ///
 /// Wire format (mirrors Python's `LXMessage.pack()`):
 ///   [16 bytes] destination hash
@@ -77,15 +77,15 @@ public final class LXMessage: @unchecked Sendable {
 
   // MARK: - Wire-format sizes (matching Python constants)
 
-  /// 16 bytes—truncated-hash length.
+  /// 16 bytes: truncated-hash length.
   public static let destinationLength = 16
-  /// 64 bytes—Ed25519 signature length.
+  /// 64 bytes: Ed25519 signature length.
   public static let signatureLength = 64
-  /// 16 bytes—ticket length (same as destination hash).
+  /// 16 bytes: ticket length (same as destination hash).
   public static let ticketLength = 16
-  /// 8 bytes—f64 timestamp in msgpack payload.
+  /// 8 bytes: f64 timestamp in msgpack payload.
   public static let timestampSize = 8
-  /// 8 bytes—msgpack array/map framing overhead per message.
+  /// 8 bytes: msgpack array/map framing overhead per message.
   public static let structOverhead = 8
   /// Total per-message overhead: 2×dest + sig + timestamp + struct.
   public static let lxmfOverhead =
@@ -529,7 +529,7 @@ public final class LXMessage: @unchecked Sendable {
     //   if outbound_ticket valid → truncated_hash(ticket + message_id)
     //   elif stamp_cost set      → LXStamper.generate_stamp(message_id, stamp_cost)
     if !deferStamp, let ticket = outboundTicket, ticket.count == LXMessage.ticketLength {
-      // Ticket-based stamp: truncatedHash(ticket ++ messageID)—16 bytes.
+      // Ticket-based stamp: truncatedHash(ticket ++ messageID): 16 bytes.
       self.stamp = Hashes.truncatedHash(ticket + msgHash)
       self.stampValue = LXMessage.costTicket
     } else if !deferStamp, let cost = stampCost {
@@ -761,7 +761,7 @@ public final class LXMessage: @unchecked Sendable {
     /// Python: `TypeError` at `LXMessage.py:457-458`.
     case paperMDUExceeded(size: Int, limit: Int)
     /// Thrown when a paper payload cannot be decrypted with the supplied delivery
-    /// destination—a URI addressed elsewhere, or a corrupted scan.
+    /// destination, a URI addressed elsewhere, or a corrupted scan.
     case paperDecryptionFailed
     /// Thrown by `LXMRouter.ingestLXMURI(_:)` when the paper message is addressed to a
     /// destination this router does not host, so it cannot be read here.
@@ -771,7 +771,7 @@ public final class LXMessage: @unchecked Sendable {
   /// Unpack a received wire blob into an LXMessage.
   ///
   /// Does NOT verify the
-  /// signature—call `validateSignature(knownIdentity:)` afterwards.
+  /// signature: call `validateSignature(knownIdentity:)` afterwards.
   public static func unpack(_ data: Data) throws -> LXMessage {
     let hlen = destinationLength
     let slen = signatureLength
@@ -837,13 +837,12 @@ public final class LXMessage: @unchecked Sendable {
     msg.packed = Data(data)
     msg.incoming = true
 
-    // Decode the fields dictionary (msgpack payload element index 3).
-    // Python's `unpack_from_bytes` assigns `fields = unpacked_payload[3]`.
-    // The inbound init defaults `fields` to empty, so without this every
-    // received message would silently lose all of its fields—attachments,
-    // telemetry, tickets, reactions, replies, commands, and the renderer
-    // hint. Inverse of the pack-side encoding in `buildPayload`
-    // (`(.int(Int64(k)), msgpackValue(v))`).
+    // Decode the fields dictionary (msgpack payload element index 3). Python's
+    // `unpack_from_bytes` assigns `fields = unpacked_payload[3]`. The inbound
+    // init defaults `fields` to empty, so without this every received message
+    // would lose all of its fields: attachments, telemetry, tickets, reactions,
+    // replies, commands, and the renderer hint. Inverse of the pack-side
+    // encoding in `buildPayload` (`(.int(Int64(k)), msgpackValue(v))`).
     if parts.count >= 4, case .map(let fieldPairs) = parts[3] {
       msg.fields = LXMessage.decodeFields(fieldPairs)
     }
@@ -884,7 +883,8 @@ public final class LXMessage: @unchecked Sendable {
     guard packed.count > hlen + hlen + slen else { return false }
     let rawPayload = packed.advanced(by: hlen + hlen + slen)
 
-    // Strip stamp (fifth element) if present—hash/signature covers only the 4-element payload.
+    // Strip stamp (fifth element) if present. The hash and signature cover only the 4-element
+    // payload.
     let corePayload: Data
     if let decoded = try? MsgPack.decode(rawPayload),
       case .array(let parts) = decoded, parts.count >= 5
@@ -1087,8 +1087,8 @@ extension LXMessage {
   /// a plaintext destination hash followed by the payload encrypted to that destination.
   ///
   /// Mirrors the decoding half of Python's `LXMRouter.ingest_lxm_uri()`
-  /// (`LXMRouter.py:2543-2549`). The result is *not* a wire-format LXM—it cannot be
-  /// unpacked without the addressed identity's private key. Use
+  /// (`LXMRouter.py:2543-2549`). The result is *not* a wire-format LXM. It cannot
+  /// be unpacked without the addressed identity's private key. Use
   /// `fromURI(_:destination:)`, or `LXMRouter.ingestLXMURI(_:)` for the full
   /// inbound-delivery path.
   public static func paperData(fromURI uri: String) throws -> Data {
@@ -1172,8 +1172,8 @@ extension LXMessage {
 
   /// Generate (or return cached) a proof-of-work stamp for propagation-node delivery.
   ///
-  /// The stamp is computed over `messageID` (the message hash, set by `pack()`)
-  /// using `LXStamper.pnExpandRounds` rounds—a reduced workblock versus the regular stamp.
+  /// The stamp is computed over `messageID` (the message hash, set by `pack()`) using
+  /// `LXStamper.pnExpandRounds` rounds, a reduced workblock versus the regular stamp.
   ///
   /// Returns `nil` if the message has not been packed yet (`messageID` is nil).
   ///
@@ -1182,7 +1182,7 @@ extension LXMessage {
     // Return instance-cached stamp if already computed
     if let cached = propagationStamp { return cached }
 
-    // Need messageID—only set after pack()
+    // Need messageID: only set after pack()
     guard let tid = messageID else { return nil }
 
     guard
@@ -1203,7 +1203,7 @@ extension LXMessage {
   ///
   /// Uses `LXStamper.generatePNStamp` (Python-compatible SHA-256 based workblock) so the
   /// stamp passes validation by a Python propagation node.  The `transient_id` is computed
-  /// as `fullHash(lxmfDataWithoutStamp)`—identical to Python's `LXMessage.transient_id`.
+  /// as `fullHash(lxmfDataWithoutStamp)`, identical to Python's `LXMessage.transient_id`.
   ///
   /// - Parameter cost: Minimum leading-zero-bit cost required by the propagation node.
   public func attachPropagationStamp(cost: Double) {
@@ -1221,7 +1221,8 @@ extension LXMessage {
       case .bytes(let lxmfDataNoStamp) = msgs[0]
     else { return }
 
-    // transient_id = fullHash(lxmfDataWithoutStamp)—matches Python's LXMessage.transient_id.
+    // transient_id = fullHash(lxmfDataWithoutStamp). Matches Python's
+    // LXMessage.transient_id.
     let transientID = Hashes.fullHash(lxmfDataNoStamp)
 
     // Python: `LXStamper.generate_stamp(transient_id, cost, expand_rounds=WORKBLOCK_EXPAND_ROUNDS_PN)`.
@@ -1408,7 +1409,7 @@ extension LXMessage {
     )
     do {
       try containerData.write(to: tmpURL, options: .atomic)
-      // Atomic replace—matches Python's os.replace(tmp_path, file_path)
+      // Atomic replace. Matches Python's os.replace(tmp_path, file_path)
       if FileManager.default.fileExists(atPath: fileURL.path) {
         try FileManager.default.removeItem(at: fileURL)
       }

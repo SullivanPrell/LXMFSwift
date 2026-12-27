@@ -75,14 +75,14 @@ final class InboundResourceTrackingTests: XCTestCase {
   /// transfer runs*, which is the only time a progress display can use it.
   ///
   /// The
-  /// size has to come off a receipt that is genuinely mid-transfer, so this
-  /// drives a real oversized request response over a link and feeds the router
-  /// the progress callbacks that response produces.
+  /// size has to come off a receipt that is mid-transfer, so this drives a real
+  /// oversized request response over a link and feeds the router the progress
+  /// callbacks that response produces.
   func testMessageGetProgressPublishesStateProgressAndSize() throws {
     let router = makeRouter()
-    // Incompressible, so the response is large enough on the wire to come
-    // back as a Resource rather than a single packet—only the Resource
-    // path produces the progress callbacks under test.
+    // Incompressible, so the response is large enough on the wire to come back
+    // as a Resource rather than a single packet, because only the Resource path
+    // produces the progress callbacks under test.
     let responseBytes = Data((0..<8192).map { _ in UInt8.random(in: 0...255) })
     let (_, _, aLink, _) = try establishLoopbackLinks(requestHandler: { _ in responseBytes })
 
@@ -143,8 +143,10 @@ final class InboundResourceTrackingTests: XCTestCase {
     XCTAssertNil(router.wantsDownloadOnPathAvailableFrom)
   }
 
-  /// A failure stays visible until explicitly acknowledged—Python only resets
-  /// the state when `reset_state` is set or the state is not a failure code.
+  /// A failure stays visible until explicitly acknowledged.
+  ///
+  /// Python only resets the state when `reset_state` is set or the state is not
+  /// a failure code.
   func testAcknowledgeSyncCompletionLeavesFailureStateUnlessReset() {
     let router = makeRouter()
     router.propagationTransferState = .failed

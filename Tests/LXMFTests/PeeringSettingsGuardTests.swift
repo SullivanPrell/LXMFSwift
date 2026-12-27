@@ -80,9 +80,9 @@ final class PeeringSettingsGuardTests: XCTestCase {
   /// The template comments out its optional keys. A commented key is still shown to the operator,
   /// so it counts.
   private static func peeringKeysIn(_ template: String) -> Set<String> {
-    // Keys whose subject is peering. Deliberately a list rather than "every key in the
-    // section": the section also carries storage limits and stamp costs, which are not this
-    // capability's and are backed elsewhere.
+    // Keys whose subject is peering. A list rather than "every key in the section": the
+    // section also carries storage limits and stamp costs, which are not this capability's
+    // and are backed elsewhere.
     let peering: Set<String> = [
       "autopeer", "autopeer_maxdepth", "max_peers", "static_peers",
       "from_static_only", "peering_cost", "remote_peering_cost_max",

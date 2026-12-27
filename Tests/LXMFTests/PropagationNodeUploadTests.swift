@@ -106,7 +106,7 @@ final class PropagationNodeTests: XCTestCase {
   }
 
   /// The reject half of `propagation_packet` (`LXMRouter.py:2253-2256`): a payload whose stamps
-  /// do not all validate is answered with `ERROR_INVALID_STAMP` and the link is torn down—not
+  /// do not all validate is answered with `ERROR_INVALID_STAMP` and the link is torn down, not
   /// proved, not silently dropped.
   func testInvalidStampUploadIsRejectedNotProved() throws {
     let link = try openClientLink()

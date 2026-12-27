@@ -58,7 +58,7 @@ final class TransientIDCacheExpiryTests: XCTestCase {
   func testExpiryBoundaryIsInclusiveOfRecentEntries() {
     let router = makeRouter()
     let now = Date().timeIntervalSince1970
-    // Just inside the window—must survive.
+    // Just inside the window: must survive.
     let borderline = Data(repeating: 0x03, count: 32)
     router.locallyDeliveredTransientIDs[borderline] = now - LXMRouter.transientIDCacheExpiry + 60
     router.cleanTransientIDCaches()
@@ -96,8 +96,8 @@ final class TransientIDCacheExpiryTests: XCTestCase {
   /// An existing install has a bare msgpack array on disk.
   ///
   /// Loading it must
-  /// migrate rather than discard—discarding would make the node re-deliver
-  /// every message it had already seen.
+  /// migrate rather than discard, because discarding would make the node
+  /// re-deliver every message it had already seen.
   func testLegacyArrayFormatIsMigratedNotDiscarded() throws {
     let dir = tempDir()
     let tid = Data(repeating: 0xBB, count: 32)

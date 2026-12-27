@@ -28,11 +28,12 @@ import ReticulumSwift
 /// (`LXMPeer.py:220-225`), `self.router.*` and the file reads at `:459-464`.
 struct PeerSyncContext: Sendable {
 
-  /// This node's identity—the *sender* half of the peering material, and what the sync link
-  /// identifies as (`LXMPeer.py:535`).
+  /// This node's identity: the *sender* half of the peering material, and what the sync
+  /// link identifies as (`LXMPeer.py:535`).
   let routerIdentity: Identity
 
-  /// The peer's identity—the *receiver* half of the peering material (`LXMPeer.py:258`).
+  /// The peer's identity: the *receiver* half of the peering material
+  /// (`LXMPeer.py:258`).
   let peerIdentity: Identity
 
   /// The peer's propagation destination, the one the sync link is opened to.
@@ -52,7 +53,7 @@ struct PeerSyncContext: Sendable {
   /// Injected so a test can pin a timestamp without stubbing the clock globally.
   let now: @Sendable () -> TimeInterval
 
-  /// The stored message file for a transient ID, read verbatim off disk—LXMF bytes with the
+  /// The stored message file for a transient ID, read verbatim off disk: LXMF bytes with the
   /// 32-byte propagation stamp still attached, because the receiver splits it back off to
   /// validate it. `nil` when the file has vanished, which Python skips silently (`:459-464`).
   let messageBytes: @Sendable (Data) -> Data?
@@ -63,7 +64,8 @@ struct PeerSyncContext: Sendable {
   /// `propagation_entries[transient_id]` directly (`:438`, `:451`) and raises if it does not.
   let entryExists: @Sendable (Data) -> Bool
 
-  /// The offer ordering key—`priorityWeight * ageWeight * size` (`LXMRouter.py:1056-1067`).
+  /// The offer ordering key: `priorityWeight * ageWeight * size`
+  /// (`LXMRouter.py:1056-1067`).
   let weight: @Sendable (Data) -> Double
 
   /// Stored size in bytes, for the per-message and per-sync transfer limits.
@@ -78,6 +80,7 @@ struct PeerSyncContext: Sendable {
   /// Called when the peer answers `ERROR_NO_ACCESS` (`LXMPeer.py:416-419`).
   let unpeer: @Sendable (Data) -> Void
 
-  /// How long to postpone after `ERROR_THROTTLED`—the router's `PN_STAMP_THROTTLE`.
+  /// How long to postpone after `ERROR_THROTTLED`, the router's
+  /// `PN_STAMP_THROTTLE`.
   let throttleWait: TimeInterval
 }

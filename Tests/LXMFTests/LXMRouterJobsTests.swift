@@ -192,7 +192,7 @@ final class LXMRouterJobsTests: XCTestCase {
   // MARK: - Bodies
 
   /// `jobs()` returns the names of the routines it dispatched, and every other test in this file
-  /// reads that return value—so all of them would stay green if a routine's *body* were
+  /// reads that return value, so all of them would stay green if a routine's *body* were
   /// emptied.
   ///
   /// The name is reported by the schedule, not by the work.

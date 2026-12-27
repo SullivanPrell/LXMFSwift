@@ -24,7 +24,8 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
     let msg = LXMessage(destination: dst, source: src, content: "propagate me!")
     try msg.pack()
     let pp = try XCTUnwrap(msg.propagationPacked, "propagationPacked should be set after pack()")
-    // Should decode to [float, [bytes]]—outer array with timestamp and inner array of messages.
+    // Should decode to [float, [bytes]]: outer array with timestamp and inner array of
+    // messages.
     guard case .array(let outer) = try MsgPack.decode(pp),
       outer.count == 2
     else {
@@ -142,7 +143,7 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
     try msg.pack()
     XCTAssertNotNil(msg.propagationPacked)
 
-    // Simulate the propagation node on the B side—accept resources.
+    // Simulate the propagation node on the B side, which accepts resources.
     let receivedPropagation = Locked<Data?>(wrappedValue: nil)
     let receiveExp = expectation(description: "propagation resource received")
     bLink.resourceStrategy = .acceptAll
@@ -169,7 +170,7 @@ final class LXMPropagatedDeliveryTests: XCTestCase {
       XCTFail("received data should be valid propagation msgpack")
       return
     }
-    // Inner bytes are: destHash (16) + encrypt(payload)—NOT plaintext packed.
+    // Inner bytes are: destHash (16) + encrypt(payload), NOT plaintext packed.
     let destLen = LXMessage.destinationLength
     XCTAssertGreaterThanOrEqual(
       inner.count, destLen, "inner bytes must be at least destHash length")
