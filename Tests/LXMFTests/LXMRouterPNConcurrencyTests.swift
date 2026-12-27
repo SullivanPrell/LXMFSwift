@@ -84,15 +84,14 @@ final class LXMRouterPNConcurrencyTests: XCTestCase {
     // (b) hammers the ROUTER PN collections via the request handlers + message store.
     // Multiple workers therefore land inside the same peer object's
     // processQueues()/sync()/toBytes() at once; only the per-peer lock keeps that
-    // from racing/crashing. The router-collection coverage of the original test is
-    // retained by (b).
+    // from racing/crashing.
     DispatchQueue.global().async {
       DispatchQueue.concurrentPerform(iterations: workers) { w in
         for i in 0..<iterations {
           let m = pool[(w &* 7 &+ i) % pool.count]
           let tid = m.tid
 
-          // (a) Peer-touching driver op—run by ALL workers (was worker-0 only).
+          // (a) Peer-touching driver op—run by ALL workers.
           switch (w &+ i) % 5 {
           case 0:
             router.enqueueForPeerDistribution(transientID: tid)

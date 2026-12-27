@@ -73,7 +73,7 @@ final class PropagationSyncTests: XCTestCase {
     XCTAssertNotEqual(net.routerA.propagationTransferState, .failed)
   }
 
-  // MARK: - 6.3: link closure reaches a terminal state, from both pre-close phases
+  // MARK: - link closure reaches a terminal state, from both pre-close phases
 
   /// Closure point one: before the link is established (`state < PR_LINK_ESTABLISHED` →
   /// `PR_LINK_FAILED`).
@@ -209,7 +209,7 @@ final class PropagationSyncTests: XCTestCase {
     XCTAssertNil(net.routerA.outboundPropagationLink)
   }
 
-  // MARK: - 6.5: a sync that neither completes nor sees closure terminates
+  // MARK: - a sync that neither completes nor sees closure terminates
 
   /// A live link whose transfer has simply stopped moving: no closure ever fires and no
   /// response ever comes.

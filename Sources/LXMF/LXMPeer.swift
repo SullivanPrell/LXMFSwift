@@ -472,24 +472,14 @@ public final class LXMPeer: @unchecked Sendable {
 
   // MARK: - Synchronization
   //
-  // Guards this peer's OWN mutable internal state—the batched message queues
-  // (`handledMessagesQueue` / `unhandledMessagesQueue`), the count caches
-  // (`hmCount` / `umCount` / `hmCountsSynced` / `umCountsSynced`), and the sync
-  // state machine (`state` / `link` / `nextSyncAttempt` / `lastSyncAttempt` /
-  // `syncBackoff` / `pathRequestedAt` / `currentlyTransferringMessages` / `lastOffer` /
-  // `alive` / `lastHeard` / `offered` / `outgoing` / `txBytes`). The router drives these from
-  // its PN methods (flush / sync / addPeer / savePeers) which—post the router-side
-  // hardening—run OUTSIDE the router lock, so two threads can enter the same peer's
-  // `processQueues()` / `sync()` / `toBytes()` concurrently.
+  // Guards this peer's own mutable state: the message queues, the count caches and the sync state
+  // machine. The router calls into a peer outside its own lock, so two threads can enter the same
+  // peer at once.
   //
-  // Discipline: `peerLock` only ever guards short, callout-free critical sections. It
-  // is NEVER held across a call into the router (the `peer*` accessors take the router
-  // lock) or across a link callout—such calls are made on snapshots taken under the
-  // lock, with results committed under the lock afterwards (snapshot-under-lock /
-  // act-outside / commit-under-lock). Consequently `peerLock` and the router `lock`
-  // are never held simultaneously in either direction, so no lock-order inversion is
-  // possible. `NSLock` is not reentrant, so no peer method holding `peerLock` may call
-  // another peer method that reacquires it.
+  // Hold `peerLock` only for short sections, never across a call into the router or a link callout.
+  // Take a snapshot under the lock, act outside it, and commit under it. Never hold `peerLock` and
+  // the router's `lock` together. `NSLock` isn't reentrant, so no method that holds it may call
+  // another that takes it.
   private let peerLock = NSLock()
 
   // MARK: - Back-reference to router
@@ -630,9 +620,8 @@ public final class LXMPeer: @unchecked Sendable {
   ///
   /// Python does this on re-peering (`LXMRouter.py:2017-2018`). These two fields are the sync
   /// machine's own: `sync()` computes `unsafeNextSyncAttempt = now + unsafeSyncBackoff` under `peerLock`
-  /// (`:807-808`), so clearing them from the announce thread with the lock not held could tear
-  /// that deadline—the most consequential of the thirteen cross-object writes, and the two
-  /// the original survey missed.
+  /// (`:807-808`), so clearing them from the announce thread without the lock could tear
+  /// that deadline.
   func clearSyncBackoff() {
     peerLock.lock()
     defer { peerLock.unlock() }
@@ -1013,17 +1002,13 @@ public final class LXMPeer: @unchecked Sendable {
     peerLock.unlock()
   }
 
-  /// Flush the batched queues into the propagation_entries.
+  /// Flush the batched queues into the propagation entries.
   ///
   /// Python: `LXMPeer.process_queues()`.
   ///
-  /// Each queue element is popped under `peerLock` (an atomic check-and-`removeLast`,
-  /// so two concurrent flushes cooperatively drain the shared queue instead of both
-  /// passing an `!isEmpty` guard and then both calling `removeLast` on an emptied
-  /// queue—the crash this hardening fixes). The `handled`/`unhandled` membership
-  /// snapshots and the `add`/`remove` calls run OUTSIDE the lock (they self-lock /
-  /// route through the router), preserving the original behaviour: membership is
-  /// tested against the pre-drain snapshot.
+  /// Each element is popped under `peerLock`, so two concurrent flushes drain the queue together.
+  /// The membership snapshots and the `add` and `remove` calls run outside the lock, because they
+  /// call into the router.
   public func processQueues() {
     peerLock.lock()
     let hasWork = !handledMessagesQueue.isEmpty || !unhandledMessagesQueue.isEmpty

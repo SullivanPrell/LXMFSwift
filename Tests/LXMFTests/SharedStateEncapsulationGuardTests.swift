@@ -140,7 +140,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
     XCTAssertNil(publiclySettable(privateOnly, property: "peers"))
   }
 
-  // MARK: - 7.2—the inventory and the source must agree in both directions
+  // MARK: - the inventory and the source must agree in both directions
 
   /// Properties that are `public var` on an owner and deliberately **not** guarded by the owner's
   /// lock.
@@ -270,7 +270,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
               of: #"(?<![\w])\#(SharedStateInventory.store($0))\b"#, options: .regularExpression)
               != nil
         }
-        // Reading its own `unsafeName` counts too—that is the whole point of the accessor.
+        // Reading its own `unsafeName` counts too.
         let readsOwn =
           text.range(
             of: #"(?<![\w])\#(SharedStateInventory.store(String(name)))\b"#,

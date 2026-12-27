@@ -3813,7 +3813,7 @@ public final class LXMRouter: @unchecked Sendable {
     try? FileManager.default.removeItem(atPath: entry.filePath)
   }
 
-  /// Clean the message store: purge entries older than ``messageExpiry``, then, over the storage
+  /// Clean the message store: purge entries older than `messageExpiry`, then, over the storage
   /// limit, remove the heaviest entries by ``getWeight(transientID:)`` first.
   ///
   /// Mirrors Python's `LXMRouter.clean_message_store()` (`LXMRouter.py:1152-1222`).

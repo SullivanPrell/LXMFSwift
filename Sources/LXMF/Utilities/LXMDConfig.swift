@@ -32,11 +32,7 @@ public enum LXMDConfig: Sendable {
   public enum SettingBacking: Equatable, Sendable {
     /// The name of the `LXMRouter` property that carries this key's value.
     case setting(String)
-    /// The port does not implement this key, for the stated reason.
-    ///
-    /// Recorded rather than omitted: the standing rule is that a divergence from the reference
-    /// is documented, never left implicit, and a key that simply vanishes from this table is
-    /// indistinguishable from one nobody noticed.
+    /// This package doesn't implement the key, for the stated reason.
     case notImplemented(reason: String)
   }
 

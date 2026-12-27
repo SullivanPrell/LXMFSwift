@@ -82,11 +82,9 @@ final class PeerDistributionOriginTests: XCTestCase {
     let sender = try addPeer(to: router, tag: 0xA1)
     let other = try addPeer(to: router, tag: 0xB2)
 
-    // Stored WITHOUT going through `ingestPropagatedLXM`, so the sender is not also marked
-    // handled. Both mechanisms exist in the reference—`queue_handled_message` at
-    // LXMRouter.py:2445 and `if peer != from_peer` at :2484—and with ingest driving the test
-    // the handled-marking alone satisfies it, leaving the exclusion unfalsifiable. This drives
-    // the queue directly so the exclusion is the only thing that can hold.
+    // Stored without `ingestPropagatedLXM`, which would also mark the sender as handled
+    // (LXMRouter.py:2445). This way only the `if peer != from_peer` exclusion (:2484) can keep the
+    // message from the sender.
     let tid = try storeWithoutDistributing(in: router)
     router.enqueueForPeerDistribution(transientID: tid, fromPeer: sender)
     router.flushPeerDistributionQueue()
