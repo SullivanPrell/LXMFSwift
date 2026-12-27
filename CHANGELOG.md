@@ -5,6 +5,8 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.20.3] - shared hash formatting
+
 ### Changed
 
 - Hashes in file names and log lines use ReticulumSwift's `Data.hexString`.
