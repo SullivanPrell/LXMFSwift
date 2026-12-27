@@ -47,7 +47,7 @@ RETICULUM_LOCAL_DEPS=1 swift test
 - `LXMRouter` guards state with an `NSLock`; do not hold the lock when invoking
   callbacks.
 - File / type naming mirrors the Python snake_case → Swift camelCase convention.
-- Tests are XCTest, not swift-testing.
+- New tests can use XCTest or Swift Testing. Match the file you add to.
 - Style: [Google Swift Style Guide](https://google.github.io/swift/).
 
 ## Style checks

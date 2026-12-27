@@ -103,14 +103,19 @@ try router.send(message)
 ```
 
 Set `message.desiredMethod` to `.opportunistic`, `.direct`, or `.propagated`.
-Left unset, the router picks a method from what's reachable. See
-[docs/USAGE.md](docs/USAGE.md) for delivery methods, propagation nodes, stamps,
-tickets, and the message store.
+Left unset, the message goes direct. The
+[usage guide](Sources/LXMF/LXMF.docc/Usage.md) covers delivery methods, propagation
+nodes, stamps, tickets, and the message store.
 
 ## Documentation
 
-- [docs/USAGE.md](docs/USAGE.md): delivery methods, propagation, stamps,
+The code wiki is a DocC catalog. Read it on GitHub, or run `make docs` and open
+`.build/docs/LXMF.doccarchive` in Xcode to browse it with the API reference.
+
+- [Usage](Sources/LXMF/LXMF.docc/Usage.md): delivery methods, propagation, stamps,
   tickets
+- [Architecture](Sources/LXMF/LXMF.docc/Architecture.md): source map, locks, and
+  where to make a change
 - [CONTRIBUTING.md](CONTRIBUTING.md): development workflow and conventions
 
 ## Run the tests
