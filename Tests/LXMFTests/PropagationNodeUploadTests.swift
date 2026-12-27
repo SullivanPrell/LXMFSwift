@@ -72,7 +72,7 @@ final class PropagationNodeTests: XCTestCase {
     return body
   }
 
-  // MARK: - 6.7
+  // MARK: - Uploads
 
   func testSinglePacketUploadIsIngestedAndProved() throws {
     let link = try openClientLink()

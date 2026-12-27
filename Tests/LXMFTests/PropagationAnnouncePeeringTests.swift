@@ -73,12 +73,9 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
       """)
   }
 
-  /// The other half of `Handlers.py:41-99`, and the half that was already implemented.
+  /// The retry trigger in `Handlers.py:41-99`.
   ///
-  /// It had no behavioural coverage: `HandlersTests` asserts the aspect filter, the
-  /// path-response flag and that the router reference is held, and never calls
-  /// `receivedAnnounce` at all. Deleting the trigger outright failed nothing in the package.
-  /// It is asserted here because this file is where the handler's behaviour now lives.
+  /// `HandlersTests` covers the handler's filter and flags, and never calls `receivedAnnounce`.
   func testTheConfiguredOutboundNodeAnnouncingRetriesPropagatedMessagesNow() throws {
     let net = try makeTwoNodes()
     net.node.outboundPropagationNode = net.remotePropagationHash
@@ -263,10 +260,8 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
   /// A delivery announce teaches the router the peer's stamp cost, path responses included
   /// (`Handlers.py:12`).
   ///
-  /// It learned nothing from any announce: the router's handler implemented the three-argument
-  /// `receivedAnnounce`, which `AnnounceHandler`'s default bridge never dispatches to, and it also
-  /// dropped path responses, the way an unknown peer's keys arrive. Messages left unstamped, and a
-  /// receiver enforcing stamps (MeshChatX by default) discards those silently.
+  /// An unknown peer's keys arrive in a path response. Without the cost, messages leave unstamped,
+  /// and a receiver that enforces stamps discards them silently.
   func testADeliveryPathResponseTeachesTheStampCost() throws {
     let net = try makeTwoNodes()
     let delivery = try XCTUnwrap(net.remote.deliveryDestinations.values.first)

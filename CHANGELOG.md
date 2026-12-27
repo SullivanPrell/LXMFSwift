@@ -5,6 +5,11 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- A code wiki, built from DocC: `make docs`. The usage guide is now an article in
+  `Sources/LXMF/LXMF.docc`.
+
 ## [1.20.3] - shared hash formatting
 
 ### Changed

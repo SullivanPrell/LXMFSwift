@@ -36,7 +36,7 @@ final class PeerOutboundSyncTests: XCTestCase {
 
   // MARK: - The harness itself
 
-  /// Not a test of the port—a test that the fixture below it means anything.
+  /// Checks the fixture, not the router.
   ///
   /// If A never peers
   /// with B, every sync assertion in this file passes or fails for reasons unrelated to sync.
@@ -918,10 +918,7 @@ final class PeerOutboundSyncTests: XCTestCase {
   }
 
   /// `propagation_sync_limit` falls back to `propagation_transfer_limit` when absent
-  /// (`LXMPeer.py:76-79`).
-  ///
-  /// The announce path already applies this; the restore path did not, so
-  /// a peer reloaded from disk had no per-sync budget at all.
+  /// (`LXMPeer.py:76-79`), on a peer restored from disk too.
   func testAMissingSyncLimitFallsBackToTheTransferLimit() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
