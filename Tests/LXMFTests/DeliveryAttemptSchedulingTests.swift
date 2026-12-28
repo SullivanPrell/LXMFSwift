@@ -313,7 +313,6 @@ final class AnnouncedPair: @unchecked Sendable {
     destination = try Destination(
       identity: identityB, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    transportB.ownerIdentity = identityB
     transportB.register(destination: destination)
     _ = try transportB.announce(destination: destination)
 

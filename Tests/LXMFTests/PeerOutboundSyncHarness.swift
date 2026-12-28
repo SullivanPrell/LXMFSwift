@@ -217,6 +217,12 @@ final class PeerSyncLoopInterface: Interface, @unchecked Sendable {
   var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: PeerSyncLoopInterface?
 
+  /// Signal readings for packets arriving here, as a radio reports them.
+  var readings: (rssi: Float?, snr: Float?, quality: Float?)?
+  var rssi: Float? { readings?.rssi }
+  var snr: Float? { readings?.snr }
+  var quality: Float? { readings?.quality }
+
   /// Every packet this interface was asked to send, for tests that assert a path request went out.
   private(set) var sent: [Packet] = []
   private let lock = NSLock()

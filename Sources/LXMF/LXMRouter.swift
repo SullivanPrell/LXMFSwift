@@ -437,6 +437,14 @@ public final class LXMRouter: @unchecked Sendable {
   /// Python: `LXMRouter.allowed_list`.
   private var allowedList: Set<Data> = []
 
+  /// Identities allowed to use the control destination, the node's own included.
+  ///
+  /// Python: `LXMRouter.control_allowed_list`.
+  private var controlAllowedList: Set<Data> = []
+
+  /// Answers statistics, sync and unpeer requests from allowed identities.
+  private var controlDestination: Destination?
+
   /// Locally delivered transient IDs, mapped to when they were delivered
   /// (for `has_message`).
   ///
@@ -679,6 +687,12 @@ public final class LXMRouter: @unchecked Sendable {
   /// Python: `LXMRouter.AUTOPEER = True` (`LXMRouter.py:44`), consulted at `:2365`.
   @Locked public var autopeer: Bool = LXMRouter.defaultAutopeer
 
+  /// Whether this propagation node takes syncs from its static peers only.
+  ///
+  /// Clients can still upload messages to it. It announces itself as inactive, so other nodes
+  /// don't peer with it. Python: `LXMRouter.from_static_only`.
+  @Locked public var fromStaticOnly = false
+
   /// The greatest number of peers this node holds.
   ///
   /// Python: `LXMRouter.MAX_PEERS = 20` (`LXMRouter.py:43`), per-node at `:206`.
@@ -823,7 +837,7 @@ public final class LXMRouter: @unchecked Sendable {
 
   // Announce handlers kept alive so ARC doesn't release them.
   private var deliveryAnnounceHandler: LXMFDeliveryAnnounceHandler?
-  private var propagationNodeAnnounceHandler: PropagationNodeAnnounceHandler?
+  private var propagationNodeAnnounceHandler: LXMFPropagationAnnounceHandler?
 
   /// Periodic job timer.
   ///
@@ -880,7 +894,7 @@ public final class LXMRouter: @unchecked Sendable {
     self.peeringCost = peeringCost
     self.transport = transport
     let delivery = LXMFDeliveryAnnounceHandler(router: self)
-    let propagation = PropagationNodeAnnounceHandler(router: self)
+    let propagation = LXMFPropagationAnnounceHandler(router: self)
     deliveryAnnounceHandler = delivery
     propagationNodeAnnounceHandler = propagation
     transport.register(announceHandler: delivery)
@@ -1010,24 +1024,7 @@ public final class LXMRouter: @unchecked Sendable {
       // retransmitted in a loop.
       inboundLink.proveInboundData()
 
-      guard let self else { return }
-      guard let msg = try? LXMessage.unpack(data) else { return }
-      // Drop messages from blackholed source identities before any
-      // delivery. Mirrors Python `LXMRouter.lxmf_delivery` blackhole
-      // check (LXMF commit 2ac2b10).
-      if msg.sourceBlackholed { return }
-      msg.incoming = true
-      msg.state = .delivered
-
-      // Validate the signature if the source identity is known; otherwise
-      // deliver immediately as unverified (SOURCE_UNKNOWN), matching Python,
-      // never hold the message back.
-      if let srcIdentity = self.transport.recall(identity: msg.sourceHash) {
-        msg.validateSignature(knownIdentity: srcIdentity)
-        self.finalizeInboundDelivery(msg)
-      } else {
-        self.deliverWithUnknownSource(msg)
-      }
+      self?.deliverInbound(data, over: inboundLink)
     }
 
     // Large message: resource transfer (full packed bytes including dest hash).
@@ -1046,8 +1043,8 @@ public final class LXMRouter: @unchecked Sendable {
     link.onResourceStarted = { [weak self] transfer in
       self?.trackIncomingDeliveryResource(transfer)
     }
-    link.onResourceConcluded = { [weak self] data, _, _ in
-      self?.deliverInboundResource(data)
+    link.onResourceConcluded = { [weak self] data, _, link in
+      self?.deliverInbound(data, over: link)
     }
     link.onRemoteIdentified = { [weak self] link, identity in
       self?.deliveryRemoteIdentified(link, identity: identity)
@@ -1153,7 +1150,7 @@ public final class LXMRouter: @unchecked Sendable {
   /// `LXMRouter.py:387-401`).
   public func getPropagationNodeAppData() -> Data {
     let ts = Int64(Date().timeIntervalSince1970)
-    let nodeState = isPropagationNode
+    let nodeState = isPropagationNode && !fromStaticOnly
     // Python validation requires int(data[3]) and int(data[4]) to succeed, so nil is
     // rejected. Use Python's default PROPAGATION_LIMIT=256 and SYNC_LIMIT=10240 when
     // unset.
@@ -1184,6 +1181,11 @@ public final class LXMRouter: @unchecked Sendable {
   {
     guard let propDest = propagationDestination else { return nil }
     let appData = getPropagationNodeAppData()
+    // Announced only when someone other than the node may use it (LXMF 1.3.2
+    // `LXMRouter.py:407`).
+    if lock.withLock({ controlAllowedList.count > 1 }) {
+      _ = try controlDestination?.announce(attachedInterface: attachedInterface)
+    }
     return try propDest.announce(appData: appData, attachedInterface: attachedInterface)
   }
 
@@ -1385,7 +1387,7 @@ public final class LXMRouter: @unchecked Sendable {
   /// Inbound: remove if `expiry + ticketGrace < now`.
   ///
   /// Mirrors Python's `LXMRouter.clean_available_tickets()`.
-  public func cleanAvailableTickets() {
+  func cleanAvailableTickets() {
     lock.lock()
     defer { lock.unlock() }
     let now = Date().timeIntervalSince1970
@@ -1394,10 +1396,13 @@ public final class LXMRouter: @unchecked Sendable {
     outboundTickets = outboundTickets.filter { $0.value.expiry > now }
 
     // Clean inbound tickets (respects grace period)
-    for (destHash, tickets) in inboundTickets {
-      inboundTickets[destHash] = tickets.filter { $0.value + LXMessage.ticketGrace > now }
-    }
+    inboundTickets = inboundTickets.mapValues { tickets in
+      tickets.filter { $0.value + LXMessage.ticketGrace > now }
+    }.filter { !$0.value.isEmpty }
   }
+
+  /// Destinations with a ticket this router can use or has issued.
+  var ticketCount: Int { lock.withLock { outboundTickets.count + inboundTickets.count } }
 
   // MARK: - Authentication API
 
@@ -1435,6 +1440,25 @@ public final class LXMRouter: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     allowedList.remove(identityHash)
+  }
+
+  /// Let an identity read this propagation node's statistics and control its peers.
+  ///
+  /// `lxmd --status`, `--sync` and `--break` use it from another machine.
+  /// Mirrors Python's `LXMRouter.allow_control(identity_hash)`.
+  public func allowControl(identityHash: Data) {
+    lock.lock()
+    defer { lock.unlock() }
+    controlAllowedList.insert(identityHash)
+  }
+
+  /// Withdraw what ``allowControl(identityHash:)`` granted.
+  ///
+  /// Mirrors Python's `LXMRouter.disallow_control(identity_hash)`.
+  public func disallowControl(identityHash: Data) {
+    lock.lock()
+    defer { lock.unlock() }
+    controlAllowedList.remove(identityHash)
   }
 
   /// Returns `true` if the given hash is on the allow-list.
@@ -1743,7 +1767,9 @@ public final class LXMRouter: @unchecked Sendable {
       throw LXMessage.LXMessageError.paperDecryptionFailed
     }
 
-    return deliverInboundResource(destHash + plaintext, noStampEnforcement: true)
+    return deliverInbound(
+      destHash + plaintext, method: .paper, ratchetID: destination.latestRatchetID,
+      noStampEnforcement: true)
   }
 
   // MARK: - Path requests and attempt timing
@@ -2221,6 +2247,7 @@ public final class LXMRouter: @unchecked Sendable {
     do {
       let ratchet = transport.knownRatchets[destHash]
       ciphertext = try identity.encrypt(Data(body), ratchetPublicKey: ratchet)
+      msg.ratchetID = ratchet.map { Identity.ratchetID(forPublicKey: $0) }
     } catch {
       failMessage(msg)
       return
@@ -2550,7 +2577,11 @@ public final class LXMRouter: @unchecked Sendable {
         }
       }
       do {
-        try transfer.send(payload: packed)
+        // LXMF 1.3.2 `LXMessage.py:534-541`.
+        let compresses = compressionSupportFromAppData(
+          transport.recallAppData(forDestination: msg.destinationHash))
+        try transfer.send(payload: packed, autoCompress: compresses ? .enabled : .disabled)
+        msg.ratchetID = link.linkID
       } catch {
         // LXMRouter.py:2876-2879.
         failMessage(msg)
@@ -2564,6 +2595,7 @@ public final class LXMRouter: @unchecked Sendable {
       // received them. The reference reaches DELIVERED only from the receipt's delivery callback
       // (`LXMessage.py:486-491`, `__mark_delivered` at `:563-568`).
       msg.state = .sending
+      msg.ratchetID = link.linkID
       sendPacketOverLink(msg, payload: packed, link: link)
     }
   }
@@ -2957,7 +2989,8 @@ public final class LXMRouter: @unchecked Sendable {
       lock.lock()
       locallyDeliveredTransientIDs[transientID] = Date().timeIntervalSince1970
       lock.unlock()
-      deliverInboundResource(destHash + plaintext)
+      deliverInbound(
+        destHash + plaintext, method: .propagated, ratchetID: dest.latestRatchetID)
     }
     // Persist the updated delivered-id set once per sync batch (not per id).
     saveLocallyDeliveredTransientIDs()
@@ -2996,30 +3029,48 @@ public final class LXMRouter: @unchecked Sendable {
 
   // MARK: - Inbound resource messages
 
-  /// Deliver a fully assembled LXMF resource payload.
+  /// Delivers a message that arrived on `link`, as one packet or as a resource.
+  @discardableResult
+  private func deliverInbound(_ data: Data, over link: Link) -> Bool {
+    deliverInbound(
+      data, method: .direct, ratchetID: link.linkID,
+      signal: (link.rssi, link.snr, link.quality))
+  }
+
+  /// Unpacks a received message, records how it arrived, and passes it to the delivery gate.
   ///
-  /// The `data` argument is the
-  /// raw bytes as received from `ResourceTransfer.onPayloadReceived`. For LXMF
-  /// this is the full packed message (including leading destination hash).
-  /// Called by `delivery.onLinkEstablished → link.onResourceConcluded`.
+  /// Python: `lxmf_delivery` (`LXMRouter.py:2169-2263`). A message whose source has not announced
+  /// is delivered at once as unverified, as Python does. The announce can lag the message, so
+  /// waiting for it would lose messages from senders that have not announced yet.
+  ///
   /// - Parameters:
-  ///   - data: the packed message bytes the resource carried.
-  ///   - noStampEnforcement: waive stamp enforcement for a message already
-  ///     validated upstream. Python sets this for paper messages
-  ///     (`LXMRouter.py:2489`) and for messages fetched from a propagation node.
+  ///   - data: The full packed message, destination hash included.
+  ///   - method: How the message arrived.
+  ///   - ratchetID: The ratchet that decrypted it. A link's ID stands in for one.
+  ///   - signal: The receiving interface's readings, where it has any.
+  ///   - noStampEnforcement: Allows an invalid stamp, for a message validated upstream.
   /// - Returns: `true` when the message reached the application.
   @discardableResult
-  public func deliverInboundResource(_ data: Data, noStampEnforcement: Bool = false) -> Bool {
-    guard let msg = try? LXMessage.unpack(data) else { return false }
-    // Drop messages from blackholed source identities (LXMF commit 2ac2b10).
-    if msg.sourceBlackholed { return false }
+  func deliverInbound(
+    _ data: Data, method: LXMessage.Method, ratchetID: Data?,
+    signal: (rssi: Float?, snr: Float?, quality: Float?) = (nil, nil, nil),
+    noStampEnforcement: Bool = false
+  ) -> Bool {
+    guard let msg = try? LXMessage.unpack(data), !msg.sourceBlackholed else { return false }
     msg.incoming = true
     msg.state = .delivered
+    msg.method = method
+    msg.ratchetID = ratchetID
+    // Delivery destinations are `.single`, and a link encrypts the same way (`:2222-2230`).
+    msg.transportEncrypted = true
+    msg.transportEncryptionDescription = LXMessage.encryptionDescriptionEC
+    (msg.rssi, msg.snr, msg.quality) = signal
 
-    guard let srcIdentity = transport.recall(identity: msg.sourceHash) else {
-      return deliverWithUnknownSource(msg, noStampEnforcement: noStampEnforcement)
+    if let source = transport.recall(identity: msg.sourceHash, markingUsed: false) {
+      msg.validateSignature(knownIdentity: source)
+    } else if msg.unverifiedReason == nil {
+      msg.unverifiedReason = .sourceUnknown
     }
-    msg.validateSignature(knownIdentity: srcIdentity)
     return finalizeInboundDelivery(msg, noStampEnforcement: noStampEnforcement)
   }
 
@@ -3033,27 +3084,6 @@ public final class LXMRouter: @unchecked Sendable {
     lock.unlock()
   }
 
-  // MARK: - Unknown-source delivery
-
-  /// Deliver an inbound message whose source identity is not yet known.
-  ///
-  /// Mirrors Python `LXMessage.unpack_from_bytes` → `LXMRouter.lxmf_delivery`:
-  /// when `RNS.Identity.recall(source_hash)` returns `None`, Python still
-  /// builds and **delivers** the message, marking it `signature_validated =
-  /// False`, `unverified_reason = SOURCE_UNKNOWN`. It does **not** hold the
-  /// message back waiting for the source's announce.
-  ///
-  /// Don't wait for the source's announce. It's forwarded on a separate backbone thread and can lag
-  /// the data packet, so waiting would drop messages from senders that haven't announced yet. The
-  /// message isn't delivered again once the announce lands, because the transient-ID check in
-  /// `finalizeInboundDelivery` suppresses it.
-  @discardableResult
-  private func deliverWithUnknownSource(_ msg: LXMessage, noStampEnforcement: Bool = false) -> Bool
-  {
-    if msg.unverifiedReason == nil { msg.unverifiedReason = .sourceUnknown }
-    return finalizeInboundDelivery(msg, noStampEnforcement: noStampEnforcement)
-  }
-
   // MARK: - Inbound
 
   private func handleInboundPacket(_ packet: Packet, destination: Destination) {
@@ -3063,7 +3093,6 @@ public final class LXMRouter: @unchecked Sendable {
     lock.unlock()
     guard isDelivery else { return }
 
-    guard let identity = destination.identity else { return }
     guard let plaintext = try? destination.decrypt(packet.data) else { return }
 
     // Prove receipt before parsing, as `LXMRouter.delivery_packet` does with `packet.prove()`
@@ -3075,23 +3104,10 @@ public final class LXMRouter: @unchecked Sendable {
     }
 
     // Prepend the destination hash that was stripped for wire-efficiency.
-    let wire = destination.hash + plaintext
-    guard let msg = try? LXMessage.unpack(wire) else { return }
-
-    // Drop messages from blackholed source identities (LXMF commit 2ac2b10).
-    if msg.sourceBlackholed { return }
-
-    _ = identity  // suppress unused warning
-    msg.incoming = true
-    msg.state = .delivered
-
-    if let srcIdentity = transport.recall(identity: msg.sourceHash) {
-      msg.validateSignature(knownIdentity: srcIdentity)
-      finalizeInboundDelivery(msg)
-    } else {
-      // The source identity is unknown. Deliver at once as unverified, as Python does.
-      deliverWithUnknownSource(msg)
-    }
+    deliverInbound(
+      destination.hash + plaintext, method: .opportunistic,
+      ratchetID: destination.latestRatchetID,
+      signal: (packet.rssi, packet.snr, packet.quality))
   }
 
   // MARK: - Inbound delivery gate
@@ -3302,6 +3318,16 @@ public final class LXMRouter: @unchecked Sendable {
       propagationDestination = destination
       lock.unlock()
       transport.register(destination: destination)
+
+      // LXMF 1.3.2 `LXMRouter.py:769-770`.
+      let control = try Destination(
+        identity: routerIdentity, direction: .in, kind: .single,
+        appName: appName, aspects: ["propagation", "control"])
+      lock.lock()
+      controlDestination = control
+      controlAllowedList.insert(routerIdentity.hash)
+      lock.unlock()
+      transport.register(destination: control)
     }
 
     let rootPath = path + "/lxmf"
@@ -3450,6 +3476,18 @@ public final class LXMRouter: @unchecked Sendable {
         remoteIdentityHash: link.remoteIdentity?.hash)
     }
 
+    // LXMF 1.3.2 `LXMRouter.py:771-773`. Python registers these with `ALLOW_LIST`, whose link
+    // layer sends nothing back to an identity off the list, so neither does this.
+    for path in LXMRouter.controlRequestPaths {
+      controlDestination?.registerNativeRequestHandler(path: path, allow: .all) {
+        [weak self] _, requestData, _, link, _ -> MsgPack.Value? in
+        guard let self, let remote = link.remoteIdentity?.hash,
+          self.lock.withLock({ self.controlAllowedList.contains(remote) })
+        else { return nil }
+        return self.handleControlRequest(path: path, data: requestData)
+      }
+    }
+
     // Set up the link callbacks to accept uploads from clients/peers.
     // Mirrors Python's propagation_link_established(), which sets both the packet callback and the
     // resource callbacks (`LXMRouter.py:2189-2193`). Ordinary short messages take the packet path:
@@ -3466,6 +3504,11 @@ public final class LXMRouter: @unchecked Sendable {
       let keyPresented = LockedFlag(false)
       link.onResourceAdvertised = { [weak self] resource, advertisedLink -> Bool in
         guard let self else { return false }
+        // A client's upload carries the app flag; a peer's sync doesn't (LXMF 1.3.2
+        // `LXMRouter.py:2546-2557`).
+        if self.fromStaticOnly, !resource.appFlag, !self.isStaticPeer(advertisedLink) {
+          return false
+        }
         if let limit = self.propagationPerSyncLimit, Int(resource.dataSize) > limit * 1000 {
           return false
         }
@@ -3508,6 +3551,9 @@ public final class LXMRouter: @unchecked Sendable {
     saveNodeStats()
     propagationDestination?.deregisterRequestHandler(path: LXMPeer.offerRequestPath)
     propagationDestination?.deregisterRequestHandler(path: LXMPeer.messageGetPath)
+    for path in LXMRouter.controlRequestPaths {
+      controlDestination?.deregisterRequestHandler(path: path)
+    }
     propagationDestination?.onLinkEstablished = nil
     isPropagationNode = false
     propagationNodeStartTime = nil
@@ -3584,7 +3630,7 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// `keyPresented` is whether `link` presented a valid peering key, read while the link was open;
   /// nil reads it now.
-  public func handleInboundPropagationResource(
+  func handleInboundPropagationResource(
     _ data: Data, on link: Link?, keyPresented presented: Bool? = nil
   ) {
     guard case .array(let outer) = (try? MsgPack.decode(data)) ?? .nil,
@@ -3673,15 +3719,6 @@ public final class LXMRouter: @unchecked Sendable {
     }
   }
 
-  /// Ingest a propagation payload with no sender attached.
-  ///
-  /// **Does not peer and does not throttle**: both need to know who uploaded, and this entry
-  /// point does not. It exists for callers that have no link (tests driving the store, and
-  /// re-ingest from disk); anything reached from a propagation link must use the variant above.
-  public func handleInboundPropagationResource(_ data: Data) {
-    handleInboundPropagationResource(data, on: nil)
-  }
-
   /// The remote's propagation destination hash for a link it identified on, or nil if it has
   /// not identified.
   ///
@@ -3693,6 +3730,128 @@ public final class LXMRouter: @unchecked Sendable {
       identity: remoteIdentity, direction: .out, kind: .single,
       appName: appName, aspects: ["propagation"]
     ).hash
+  }
+
+  private func isStaticPeer(_ link: Link) -> Bool {
+    guard let hash = remotePropagationHash(of: link) else { return false }
+    return staticPeers.contains(hash)
+  }
+
+  // MARK: - Propagation node control
+
+  static let statsRequestPath = "/pn/get/stats"
+  static let syncRequestPath = "/pn/peer/sync"
+  static let unpeerRequestPath = "/pn/peer/unpeer"
+  private static let controlRequestPaths = [statsRequestPath, syncRequestPath, unpeerRequestPath]
+
+  /// Answers a control request from an identity already checked against the allow-list.
+  ///
+  /// Python: `stats_get_request`, `peer_sync_request` and `peer_unpeer_request` (LXMF 1.3.2
+  /// `LXMRouter.py:937-965`).
+  ///
+  /// - Parameters:
+  ///   - path: The requested path.
+  ///   - data: The peer's propagation hash, for a sync or unpeer request.
+  /// - Returns: The answer, or `nil` to send none.
+  func handleControlRequest(path: String, data: MsgPack.Value) -> MsgPack.Value? {
+    if path == LXMRouter.statsRequestPath { return compileStats() }
+    guard case .bytes(let bytes) = data, bytes.count == LXMessage.destinationLength else {
+      return .int(Int64(LXMPeerError.invalidData.rawValue))
+    }
+    guard let peer = peers[Data(bytes)] else {
+      return .int(Int64(LXMPeerError.notFound.rawValue))
+    }
+    if path == LXMRouter.syncRequestPath {
+      peer.sync()
+    } else {
+      unpeer(destinationHash: peer.destinationHash)
+    }
+    return .bool(true)
+  }
+
+  /// This propagation node's statistics, as `lxmd --status` reads them.
+  ///
+  /// Mirrors Python's `LXMRouter.compile_stats()` (LXMF 1.3.2 `LXMRouter.py:866-935`), key for
+  /// key.
+  ///
+  /// - Returns: The statistics, or `nil` when this router isn't a propagation node.
+  public func compileStats() -> MsgPack.Value? {
+    guard isPropagationNode, let identity, let propagationDestination else { return nil }
+    func map(_ pairs: KeyValuePairs<String, MsgPack.Value>) -> MsgPack.Value {
+      .map(pairs.map { (.string($0.key), $0.value) })
+    }
+    func int(_ value: Int?) -> MsgPack.Value { value.map { .int(Int64($0)) } ?? .nil }
+    func double(_ value: Double?) -> MsgPack.Value { value.map { .double($0) } ?? .nil }
+
+    let peers = peers
+    let staticPeers = staticPeers
+    let peerStats = peers.values.map { peer -> (MsgPack.Value, MsgPack.Value) in
+      let hash = peer.destinationHash
+      let stats = map([
+        "type": .string(staticPeers.contains(hash) ? "static" : "discovered"),
+        "state": int(Int(peer.state.rawValue)),
+        "alive": .bool(peer.alive),
+        "name": peer.name.map { .string($0) } ?? .nil,
+        "remote_impl": pnMetadataValue(pnMetaImplName, in: peer.metadata) ?? .nil,
+        "remote_vers": pnMetadataValue(pnMetaVersion, in: peer.metadata) ?? .nil,
+        "last_heard": int(Int(peer.lastHeard)),
+        "next_sync_attempt": double(peer.nextSyncAttempt),
+        "last_sync_attempt": double(peer.lastSyncAttempt),
+        "sync_backoff": double(peer.syncBackoff),
+        "peering_timebase": double(peer.peeringTimebase),
+        "ler": int(Int(peer.linkEstablishmentRate)),
+        "str": int(Int(peer.syncTransferRate)),
+        "transfer_limit": double(peer.propagationTransferLimit),
+        "sync_limit": double(peer.propagationSyncLimit),
+        "target_stamp_cost": double(peer.propagationStampCost),
+        "stamp_cost_flexibility": double(peer.propagationStampCostFlexibility),
+        "peering_cost": double(peer.peeringCost),
+        "peering_key": double(peer.peeringKeyValue),
+        "network_distance": int(transport.hopsToOrUnknown(hash)),
+        "rx_bytes": int(peer.rxBytes),
+        "tx_bytes": int(peer.txBytes),
+        "acceptance_rate": double(peer.acceptanceRate),
+        "messages": map([
+          "offered": int(peer.offered),
+          "outgoing": int(peer.outgoing),
+          "incoming": int(peer.incoming),
+          "unhandled": int(peer.unhandledMessageCount),
+        ]),
+      ])
+      return (.bytes(hash), stats)
+    }
+
+    let started = propagationNodeStartTime ?? Date().timeIntervalSince1970
+    return map([
+      "identity_hash": .bytes(identity.hash),
+      "destination_hash": .bytes(propagationDestination.hash),
+      "uptime": .double(Date().timeIntervalSince1970 - started),
+      "delivery_limit": int(deliveryPerTransferLimit),
+      "propagation_limit": int(propagationPerTransferLimit),
+      "sync_limit": int(propagationPerSyncLimit),
+      "target_stamp_cost": .double(propagationStampCost),
+      "stamp_cost_flexibility": .double(propagationStampCostFlexibility),
+      "peering_cost": .double(peeringCost),
+      "max_peering_cost": .double(maxPeeringCost),
+      "autopeer_maxdepth": int(autopeerMaxdepth),
+      "from_static_only": .bool(fromStaticOnly),
+      "messagestore": map([
+        "count": int(propagationEntries.count),
+        "bytes": int(messageStorageSize()),
+        "limit": int(messageStorageLimit),
+      ]),
+      "clients": map([
+        "client_propagation_messages_received": int(clientPropagationMessagesReceived),
+        "client_propagation_messages_served": int(clientPropagationMessagesServed),
+      ]),
+      "unpeered_propagation_incoming": int(unpeeredPropagationIncoming),
+      "unpeered_propagation_rx_bytes": int(unpeeredPropagationRxBytes),
+      "static_peers": int(staticPeers.count),
+      "discovered_peers": int(peers.count - staticPeers.count),
+      "total_peers": int(peers.count),
+      "max_peers": int(maxPeers),
+      "peers": .map(peerStats),
+    ])
   }
 
   // MARK: - Message store
@@ -3903,17 +4062,6 @@ public final class LXMRouter: @unchecked Sendable {
     unsafePropagationEntries[transientID]?.unhandledPeers.append(destinationHash)
     return true
   }
-  /// Remove `destinationHash` from the entry's handledPeers.
-  ///
-  /// Returns true iff the entry existed.
-  @discardableResult
-  func peerRemoveHandled(_ transientID: Data, destinationHash: Data) -> Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    guard unsafePropagationEntries[transientID] != nil else { return false }
-    unsafePropagationEntries[transientID]?.handledPeers.removeAll { $0 == destinationHash }
-    return true
-  }
   @discardableResult
   func peerRemoveUnhandled(_ transientID: Data, destinationHash: Data) -> Bool {
     lock.lock()
@@ -4039,15 +4187,6 @@ public final class LXMRouter: @unchecked Sendable {
     unsafeMaxPeers = count
   }
 
-  /// Stop treating `destinationHash` as static.
-  ///
-  /// Does not unpeer it.
-  public func removeStaticPeer(_ destinationHash: Data) {
-    lock.lock()
-    defer { lock.unlock() }
-    unsafeStaticPeers.remove(destinationHash)
-  }
-
   // MARK: - Outbound sync seam
 
   /// Builds the context an outbound sync to `peer` needs.
@@ -4121,7 +4260,7 @@ public final class LXMRouter: @unchecked Sendable {
     stampCost: Double,
     stampCostFlexibility: Double,
     peeringCost: Double,
-    metadata: [String: String]?
+    metadata: MsgPack.Value?
   ) {
     lock.lock()
     let existing = unsafePeers[destinationHash]
@@ -4171,7 +4310,7 @@ public final class LXMRouter: @unchecked Sendable {
     stampCost: Double,
     stampCostFlexibility: Double,
     peeringCost: Double,
-    metadata: [String: String]?,
+    metadata: MsgPack.Value?,
     to peer: LXMPeer
   ) {
     // The peer takes `peerLock` once for the whole set. Don't hold `lock` here: no path may hold
@@ -4224,10 +4363,6 @@ public final class LXMRouter: @unchecked Sendable {
   }
 
   /// Handles a propagation node's announce.
-  ///
-  /// Two registered handlers call this: the public `LXMFPropagationAnnounceHandler`, which a
-  /// consumer may register, and the private `PropagationNodeAnnounceHandler`, which `init` always
-  /// registers.
   ///
   /// Mirrors `LXMF/Handlers.py:41-99`: the outbound-PN trigger, then peering.
   ///
@@ -4428,6 +4563,7 @@ public final class LXMRouter: @unchecked Sendable {
 
     .init("cleanOutboundStampCosts", every: jobStampCostInterval) {
       $0.cleanOutboundStampCosts()
+      $0.cleanAvailableTickets()
     },
 
     .init(
@@ -4875,6 +5011,12 @@ public final class LXMRouter: @unchecked Sendable {
       }
     }
 
+    if fromStaticOnly {  // LXMF 1.3.2 `LXMRouter.py:2629-2632`
+      guard let propagationHash, staticPeers.contains(propagationHash) else {
+        return .int(Int64(LXMPeerError.noAccess.rawValue))
+      }
+    }
+
     guard case .array(let dataArr) = data, dataArr.count >= 2 else {
       return .int(Int64(LXMPeerError.invalidData.rawValue))
     }
@@ -5080,7 +5222,8 @@ public final class LXMRouter: @unchecked Sendable {
         let plaintext = try? localDestination.decrypt(
           Data(lxmfData.dropFirst(LXMessage.destinationLength)))
       else { return nil }
-      deliverInboundResource(destHash + plaintext)
+      deliverInbound(
+        destHash + plaintext, method: .propagated, ratchetID: localDestination.latestRatchetID)
       lock.lock()
       locallyDeliveredTransientIDs[transientID] = Date().timeIntervalSince1970
       lock.unlock()
@@ -5379,6 +5522,7 @@ public final class LXMRouter: @unchecked Sendable {
     inboundTickets.merge(ib) { current, file in current.merging(file) { max($0, $1) } }
     lastDeliveries.merge(ld) { max($0, $1) }
     lock.unlock()
+    cleanAvailableTickets()  // LXMF 1.3.2 `LXMRouter.py:370`
   }
 
   // MARK: - Stamp value query helpers for peers
@@ -5431,35 +5575,5 @@ public final class LXMRouter: @unchecked Sendable {
     if !propagated.isEmpty {
       DispatchQueue.global(qos: .utility).async { [weak self] in self?.triggerOutbound() }
     }
-  }
-}
-
-// MARK: - Internal announce handlers
-
-/// Listens for propagation-node announces: triggers outbound processing when the configured
-/// outbound PN announces, and peers when the router is itself a propagation node.
-///
-/// Mirrors Python `Handlers.LXMFPropagationAnnounceHandler`. Both behaviors live in
-/// `LXMRouter.handlePropagationNodeAnnounce`, which the public handler in `Handlers.swift` also
-/// calls.
-private final class PropagationNodeAnnounceHandler: AnnounceHandler {
-  let aspectFilter: String? = appName + ".propagation"
-  /// Whether path responses reach this handler, as in `Handlers.py:38`.
-  ///
-  /// The peering branch needs to *see* path responses to distinguish them: a
-  /// static peer takes its terms from one, and autopeering must refuse one.
-  let receivePathResponses: Bool = true
-  weak var router: LXMRouter?
-
-  init(router: LXMRouter) { self.router = router }
-
-  func receivedAnnounce(
-    destinationHash: Data, identity: Identity, appData: Data?,
-    announcePacketHash: Data, isPathResponse: Bool
-  ) {
-    router?.handlePropagationNodeAnnounce(
-      destinationHash: destinationHash,
-      appData: appData,
-      isPathResponse: isPathResponse)
   }
 }

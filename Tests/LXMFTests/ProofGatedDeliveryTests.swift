@@ -236,7 +236,6 @@ private final class LoopbackPair: @unchecked Sendable {
     let receiverDestination = try Destination(
       identity: receiverIdentity, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    receiverTransport.ownerIdentity = receiverIdentity
     receiverTransport.register(destination: receiverDestination)
     receiverDestinationHash = receiverDestination.hash
 

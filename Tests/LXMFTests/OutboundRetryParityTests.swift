@@ -168,7 +168,6 @@ final class OutboundRetryParityTests: XCTestCase {
     let destB = try Destination(
       identity: identityB, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    transportB.ownerIdentity = identityB
     transportB.register(destination: destB)
     _ = try transportB.announce(destination: destB)
 

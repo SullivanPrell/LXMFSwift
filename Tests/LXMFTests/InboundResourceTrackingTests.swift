@@ -257,7 +257,6 @@ final class InboundResourceTrackingTests: XCTestCase {
     let aT = Transport.unenforced()
     let bT = Transport.unenforced()
     let bId = Identity()
-    bT.ownerIdentity = bId
 
     let bDest: Destination
     if let configure {

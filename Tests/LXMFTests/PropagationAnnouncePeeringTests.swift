@@ -451,7 +451,6 @@ final class PropagationAnnouncePeeringTests: XCTestCase {
     let identity = Identity()
     let router = LXMRouter(transport: transport)
     try router.register(identity: identity, transport: transport)
-    transport.ownerIdentity = identity
     router.peeringCost = 0
     // Nodes here demand no stamp: `testTheConfiguredOutboundNodeAnnouncingRetriesPropagatedMessagesNow`
     // queues a real PROPAGATED message, and the deferred-stamp job generates its PN stamp at the

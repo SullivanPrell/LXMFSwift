@@ -75,6 +75,21 @@ queues the message for delivery. A message you pack yourself carries no stamp un
 Enforcement is configurable (`enforceStamps()` / `ignoreStamps()`), as are
 priority and ignore lists (`prioritise`, `ignoreDestination`, …).
 
+## Run a propagation node
+
+```swift
+try router.enablePropagation(storagePath: storageURL.path)
+
+// Take syncs from these nodes only. Clients can still upload messages.
+router.setStaticPeers([trustedNodeHash])
+router.fromStaticOnly = true
+
+// Let an operator run `lxmd --status`, `--sync` and `--break` against this node.
+router.allowControl(identityHash: operatorIdentity.hash)
+```
+
+`compileStats()` returns the statistics `lxmd --status` prints.
+
 ## Messages on disk
 
 A message store or inbox survives across launches by serializing each `LXMessage` to a

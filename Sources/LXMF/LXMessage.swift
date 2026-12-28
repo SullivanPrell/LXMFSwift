@@ -257,6 +257,19 @@ public final class LXMessage: @unchecked Sendable {
   /// Possible values: `"Curve25519"`, `"AES-256"`, `"Unencrypted"`, or `nil`.
   @Locked public var transportEncryptionDescription: String?
 
+  /// Identifies the ratchet that encrypted the message, or the link that carried it.
+  ///
+  /// `nil` when the message was encrypted to the recipient's identity key. Python:
+  /// `LXMessage.ratchet_id`.
+  @Locked public internal(set) var ratchetID: Data?
+
+  /// Signal strength in dBm the message arrived with, where the interface reports it.
+  @Locked public internal(set) var rssi: Float?
+  /// Signal-to-noise ratio in dB the message arrived with, where the interface reports it.
+  @Locked public internal(set) var snr: Float?
+  /// Link quality percentage the message arrived with, where the interface reports it.
+  @Locked public internal(set) var quality: Float?
+
   // MARK: - Encryption description constants (mirrors Python class attrs)
 
   /// Description used for Curve25519-encrypted messages.
@@ -394,11 +407,6 @@ public final class LXMessage: @unchecked Sendable {
   /// causing stale cache hits after an earlier message at the same address was
   /// deallocated.
   @Locked private(set) var propagationStamp: Data?
-
-  /// Whether to auto-compress the resource when sending via RNS.Resource.
-  ///
-  /// Mirrors Python's `LXMessage.auto_compress`.
-  @Locked public var autoCompress: Bool = true
 
   /// Whether this message originated from a source identity that is currently
   /// on the local blackhole list.
@@ -566,6 +574,7 @@ public final class LXMessage: @unchecked Sendable {
     // plaintext one, and raises only when propagation is the desired method, as Python's does.
     do {
       var lxmfData = destination.hash + (try destination.encrypt(payloadToEncrypt))
+      if desiredMethod == .propagated { ratchetID = destination.latestRatchetID }
       if let stamp = propagationStamp { lxmfData += stamp }
       self.propagationPacked = MsgPack.encode(
         .array([
@@ -590,10 +599,12 @@ public final class LXMessage: @unchecked Sendable {
         throw LXMessageError.paperMDUExceeded(size: paper.count, limit: LXMessage.paperMDU)
       }
       self.paperPacked = paper
+      ratchetID = destination.latestRatchetID
     }
 
     selectMethod(
       contentSize: corePayload.count - LXMessage.timestampSize - LXMessage.structOverhead)
+    determineTransportEncryption()
   }
 
   private func buildPayload(timestamp: TimeInterval, stamp: Data? = nil) -> Data {
@@ -748,8 +759,6 @@ public final class LXMessage: @unchecked Sendable {
     case malformed
     case missingIdentity
     case missingPrivateKey
-    case signatureInvalid
-    case unknownSource
     /// Thrown by `asURI()` when `desiredMethod != .paper`.
     case notPaperMethod
     /// Thrown when packing fails unexpectedly.
@@ -862,7 +871,7 @@ public final class LXMessage: @unchecked Sendable {
     // When `Reticulum.shared` is not initialised (test harness), or when
     // the source identity cannot be recalled, default to `false`.
     if let transport = Reticulum.shared?.transport,
-      let srcIdentity = transport.recall(identity: Data(srcHash)),
+      let srcIdentity = transport.recall(identity: Data(srcHash), markingUsed: false),
       transport.isBlackholed(srcIdentity.hash)
     {
       msg.sourceBlackholed = true
@@ -1143,7 +1152,7 @@ extension LXMessage {
   /// - `LXMessage.encryptionDescriptionEC`          ("Curve25519") for SINGLE destinations
   /// - `LXMessage.encryptionDescriptionAES`         ("AES-256")    for GROUP destinations
   /// - `LXMessage.encryptionDescriptionUnencrypted` ("Unencrypted") for PLAIN or unknown
-  public func determineTransportEncryption() {
+  func determineTransportEncryption() {
     func descriptionForDestination(_ dest: Destination?) -> String {
       switch dest?.kind {
       case .single: return LXMessage.encryptionDescriptionEC
@@ -1243,23 +1252,6 @@ extension LXMessage {
   }
 
   // MARK: File I/O
-
-  /// Determine whether to auto-compress when sending via `RNS.Resource`.
-  ///
-  /// Checks `Identity.recallAppData(forDestination:)` and parses the
-  /// compression-support flag from the announce `appData` using
-  /// `compressionSupportFromAppData(_:)` (which mirrors Python's
-  /// `compression_support_from_app_data`). Defaults to `true` when no
-  /// app data is stored for the destination.
-  ///
-  /// Mirrors Python's `LXMessage.determine_compression_support()`.
-  public func determineCompressionSupport() {
-    if let appData = Identity.recallAppData(forDestination: destinationHash) {
-      autoCompress = compressionSupportFromAppData(appData)
-    } else {
-      autoCompress = true
-    }
-  }
 
   // MARK: - Packed container (Python-compatible message store format)
 

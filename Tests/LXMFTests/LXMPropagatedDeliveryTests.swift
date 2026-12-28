@@ -203,7 +203,6 @@ extension LXMPropagatedDeliveryTests {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "lxmf", aspects: ["propagation"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aI = LoopIface(name: "A")

@@ -21,29 +21,29 @@ import ReticulumSwift
 ///    to that destination, triggering an immediate delivery attempt.
 ///
 /// Mirrors Python `LXMF.Handlers.LXMFDeliveryAnnounceHandler`.
-public final class LXMFDeliveryAnnounceHandler: AnnounceHandler {
+final class LXMFDeliveryAnnounceHandler: AnnounceHandler {
 
   // MARK: AnnounceHandler conformance
 
   /// Aspect filter that selects delivery announcements.
   ///
   /// Python: `self.aspect_filter = APP_NAME + ".delivery"`.
-  public let aspectFilter: String? = appName + ".delivery"
+  let aspectFilter: String? = appName + ".delivery"
 
   /// Whether this handler should receive path-response announces.
   ///
   /// Python: `self.receive_path_responses = True`.
-  public let receivePathResponses: Bool = true
+  let receivePathResponses: Bool = true
 
   // MARK: State
 
   /// The router whose outbound queue this handler triggers.
-  public weak var router: LXMRouter?
+  weak var router: LXMRouter?
 
   // MARK: Initialisation
 
   /// Create a delivery announce handler associated with `router`.
-  public init(router: LXMRouter) {
+  init(router: LXMRouter) {
     self.router = router
   }
 
@@ -56,7 +56,7 @@ public final class LXMFDeliveryAnnounceHandler: AnnounceHandler {
   ///
   /// The full signature, not the three-argument one: `AnnounceHandler`'s default bridge to the
   /// shorter forms dispatches statically, so a shorter override is never called.
-  public func receivedAnnounce(
+  func receivedAnnounce(
     destinationHash: Data,
     identity: Identity,
     appData: Data?,
@@ -83,29 +83,29 @@ public final class LXMFDeliveryAnnounceHandler: AnnounceHandler {
 /// processing.
 ///
 /// Mirrors Python `LXMF.Handlers.LXMFPropagationAnnounceHandler`.
-public final class LXMFPropagationAnnounceHandler: AnnounceHandler {
+final class LXMFPropagationAnnounceHandler: AnnounceHandler {
 
   // MARK: AnnounceHandler conformance
 
   /// Aspect filter that selects propagation node announcements.
   ///
   /// Python: `self.aspect_filter = APP_NAME + ".propagation"`.
-  public let aspectFilter: String? = appName + ".propagation"
+  let aspectFilter: String? = appName + ".propagation"
 
   /// Whether this handler should receive path-response announces.
   ///
   /// Python: `self.receive_path_responses = True`.
-  public let receivePathResponses: Bool = true
+  let receivePathResponses: Bool = true
 
   // MARK: State
 
   /// The router whose propagated outbound queue this handler triggers.
-  public weak var router: LXMRouter?
+  weak var router: LXMRouter?
 
   // MARK: Initialisation
 
   /// Create a propagation announce handler associated with `router`.
-  public init(router: LXMRouter) {
+  init(router: LXMRouter) {
     self.router = router
   }
 
@@ -116,10 +116,7 @@ public final class LXMFPropagationAnnounceHandler: AnnounceHandler {
   /// Mirrors `LXMFPropagationAnnounceHandler.received_announce()` in Python (`Handlers.py:41-99`):
   /// the outbound-PN trigger and, when this router is itself a propagation node, peering with the
   /// node that announced.
-  ///
-  /// Put new behavior in `LXMRouter.handlePropagationNodeAnnounce`, not here. The router registers
-  /// its own handler for the same aspect, and both call that method.
-  public func receivedAnnounce(
+  func receivedAnnounce(
     destinationHash: Data,
     identity: Identity,
     appData: Data?,

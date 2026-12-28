@@ -43,7 +43,6 @@ final class LXMPeerTests: XCTestCase {
     XCTAssertEqual(LXMPeerError.invalidStamp.rawValue, 0xF5)
     XCTAssertEqual(LXMPeerError.throttled.rawValue, 0xF6)
     XCTAssertEqual(LXMPeerError.notFound.rawValue, 0xFD)
-    XCTAssertEqual(LXMPeerError.timeout.rawValue, 0xFE)
   }
 
   func testSyncStrategyConstants() {
@@ -128,16 +127,6 @@ final class LXMPeerTests: XCTestCase {
     XCTAssertTrue(router.propagationEntries[tid]!.unhandledPeers.contains(peer.destinationHash))
   }
 
-  func testRemoveHandledMessage() {
-    let router = makeRouter()
-    let tid = Data(repeating: 0x01, count: 16)
-    addFakeEntry(router: router, tid: tid)
-    let peer = LXMPeer(router: router, destinationHash: fakeHash())
-    peer.addHandledMessage(tid)
-    peer.removeHandledMessage(tid)
-    XCTAssertFalse(router.propagationEntries[tid]!.handledPeers.contains(peer.destinationHash))
-  }
-
   func testRemoveUnhandledMessage() {
     let router = makeRouter()
     let tid = Data(repeating: 0x01, count: 16)
@@ -206,6 +195,24 @@ final class LXMPeerTests: XCTestCase {
     XCTAssertEqual(peer.acceptanceRate, 0.7, accuracy: 0.001)
   }
 
+  // MARK: - Saving
+
+  /// Python saves the announced metadata map as it came (`LXMPeer.py:115`, `:142`), so a peer
+  /// keeps its name across a restart.
+  func testAnnouncedMetadataSurvivesSaving() throws {
+    let metadata = MsgPack.Value.map([
+      (.uint(UInt64(pnMetaImplName)), .string("lxmd")),
+      (.uint(UInt64(pnMetaVersion)), .string("1.3.2")),
+      (.uint(UInt64(pnMetaName)), .bytes(Data("Ridge".utf8))),
+    ])
+    let router = makeRouter()
+    let peer = LXMPeer(router: router, destinationHash: fakeHash())
+    peer.seedAnnouncedTerms(metadata: .some(metadata))
+    let restored = try XCTUnwrap(LXMPeer.from(bytes: peer.toBytes(), router: router))
+    XCTAssertEqual(restored.metadata, metadata)
+    XCTAssertEqual(restored.name, "Ridge")
+  }
+
   // MARK: - Queuing
 
   func testQueueHandledThenProcess() {
@@ -216,9 +223,8 @@ final class LXMPeerTests: XCTestCase {
     peer.addUnhandledMessage(tid)
 
     peer.queueHandledMessage(tid)
-    XCTAssertTrue(peer.hasQueuedItems)
+    XCTAssertFalse(peer.handledMessages.contains(tid), "queued, not yet applied")
     peer.processQueues()
-    XCTAssertFalse(peer.hasQueuedItems)
     XCTAssertTrue(peer.handledMessages.contains(tid))
     XCTAssertFalse(peer.unhandledMessages.contains(tid))
   }

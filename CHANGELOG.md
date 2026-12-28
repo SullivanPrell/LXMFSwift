@@ -9,6 +9,47 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 - A code wiki, built from DocC: `make docs`. The usage guide is now an article in
   `Sources/LXMF/LXMF.docc`.
+- A propagation node answers `lxmd --status`, `--sync` and `--break` from another machine, on
+  the `lxmf.propagation.control` destination (`LXMRouter.py:769-773`, `:866-965`).
+  `allowControl(identityHash:)` and `disallowControl(identityHash:)` choose who may ask, and
+  `compileStats()` returns the same statistics locally.
+- `LXMRouter.fromStaticOnly`: a propagation node that takes syncs from its static peers only
+  (`LXMRouter.py:389`, `:2546-2557`, `:2629-2632`).
+- `LXMessage.ratchetID`, `rssi`, `snr` and `quality` (`LXMRouter.py:2177-2233`).
+
+### Fixed
+
+- A received message says how it arrived. `method` was always `.unknown`, and
+  `transportEncrypted` always `false`.
+- A large message goes uncompressed to a recipient whose announce says it can't decompress
+  (`LXMessage.py:534-541`). The announce was read but never used.
+- Expired tickets are dropped, on load and by the stamp cost job (`LXMRouter.py:370`, `:1017`).
+- A peer keeps its name across a restart: the metadata it announced is saved with it
+  (`LXMPeer.py:142`).
+- Receiving a message no longer counts as a use of its sender's destination, which kept every
+  sender's keys past their expiry (`LXMessage.py:800-806`).
+
+### Changed
+
+- **Source-breaking:** `LXMPeer.metadata` is the announced map as `MsgPack.Value`, keyed by the
+  `pnMeta` constants. `name` still decodes the name.
+
+### Removed
+
+- **Source-breaking:** the nine deprecated constants. Use `appName`, `sfCompression` and the
+  `pnMeta` constants.
+- **Source-breaking:** `LXMDConfig`, a template for a daemon this package doesn't include.
+- **Source-breaking:** API nothing used, or that apps have no reason to call:
+  `LXMFDeliveryAnnounceHandler` and `LXMFPropagationAnnounceHandler`, which every router
+  registers itself; `LXMRouter.removeStaticPeer(_:)` (use `setStaticPeers(_:)`),
+  `cleanAvailableTickets()`, `deliverInboundResource(_:noStampEnforcement:)` and both
+  `handleInboundPropagationResource` methods;
+  `LXMPeer.removeHandledMessage(_:)` and `hasQueuedItems`; `LXMessage.autoCompress`,
+  `determineCompressionSupport()` and `determineTransportEncryption()`, which the router now
+  does.
+- **Source-breaking:** errors nothing threw: `LXMessageError.signatureInvalid` and
+  `.unknownSource` (read `LXMessage.unverifiedReason`), and `LXMPeerError.timeout`, which only
+  the `lxmd` command returns, to itself.
 
 ## [1.20.3] - shared hash formatting
 
