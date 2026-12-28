@@ -50,6 +50,7 @@ All notable changes to LXMFSwift are documented here. This project follows
 - **Source-breaking:** errors nothing threw: `LXMessageError.signatureInvalid` and
   `.unknownSource` (read `LXMessage.unverifiedReason`), and `LXMPeerError.timeout`, which only
   the `lxmd` command returns, to itself.
+- **Source-breaking:** the test helper `LXMRouter.injectDirectLink(_:for:)` is no longer public.
 
 ## [1.20.3] - shared hash formatting
 

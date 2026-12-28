@@ -3074,11 +3074,8 @@ public final class LXMRouter: @unchecked Sendable {
     return finalizeInboundDelivery(msg, noStampEnforcement: noStampEnforcement)
   }
 
-  /// Inject a pre-established link into the router's direct-link table.
-  ///
-  /// Useful in
-  /// tests and when a caller manages link lifecycle externally.
-  public func injectDirectLink(_ link: Link, for destinationHash: Data) {
+  /// Test helper: puts an established link in the direct-link table.
+  func injectDirectLink(_ link: Link, for destinationHash: Data) {
     lock.lock()
     directLinks[destinationHash] = link
     lock.unlock()

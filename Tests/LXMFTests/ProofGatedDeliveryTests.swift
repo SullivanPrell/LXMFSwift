@@ -8,9 +8,10 @@
 // SPDX-License-Identifier: LicenseRef-Reticulum
 //===----------------------------------------------------------------------===//
 
-import LXMF
 import ReticulumSwift
 import XCTest
+
+@testable import LXMF
 
 /// A message is reported delivered only when the recipient proves it.
 ///
