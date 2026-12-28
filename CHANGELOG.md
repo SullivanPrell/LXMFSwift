@@ -5,6 +5,8 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
+Requires ReticulumSwift 2.0.0.
+
 ### Added
 
 - A code wiki, built from DocC: `make docs`. The usage guide is now an article in
