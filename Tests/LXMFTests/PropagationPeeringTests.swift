@@ -166,7 +166,7 @@ final class PropagationPeeringTests: XCTestCase {
     router.peer(
       destinationHash: hash, timestamp: 2_000, transferLimit: 256, syncLimit: nil,
       stampCost: 8, stampCostFlexibility: 3, peeringCost: 5,
-      metadata: ["name": "Renamed"])
+      metadata: .map([(.uint(UInt64(pnMetaName)), .bytes(Data("Renamed".utf8)))]))
 
     XCTAssertEqual(router.peers.count, 1, "re-peering must not add a second entry")
     XCTAssertTrue(
@@ -180,7 +180,7 @@ final class PropagationPeeringTests: XCTestCase {
     XCTAssertEqual(first.propagationStampCostFlexibility, 3)
     XCTAssertEqual(first.peeringCost, 5)
     XCTAssertTrue(first.alive, "a peer that just peered again is reachable (LXMRouter.py:2015)")
-    XCTAssertEqual(first.metadata?["name"], "Renamed")
+    XCTAssertEqual(first.name, "Renamed")
 
     XCTAssertEqual(
       first.propagationSyncLimit, 256,

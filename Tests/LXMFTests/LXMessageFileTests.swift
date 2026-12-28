@@ -13,7 +13,7 @@ import LXMF
 import ReticulumSwift
 import XCTest
 
-/// Tests for LXMessage.unpackFromFile(_:) and LXMessage.determineCompressionSupport().
+/// Tests for LXMessage.unpackFromFile(_:).
 final class LXMessageFileTests: XCTestCase {
 
   // MARK: - Helpers
@@ -126,44 +126,5 @@ final class LXMessageFileTests: XCTestCase {
     XCTAssertTrue(
       restored.incoming,
       "incoming flag must be true after unpackFromFile")
-  }
-
-  // MARK: - determineCompressionSupport tests
-
-  /// Test 5: No recalled app data → autoCompress == true after call.
-  func testDetermineCompressionSupportNoAppDataDefaultsTrue() throws {
-    let original = try makeMessage(content: "Compression test")
-    // No Reticulum stack is running, so recallAppData returns nil.
-    original.autoCompress = false  // set to false first so the method's change is observable
-    original.determineCompressionSupport()
-    XCTAssertTrue(
-      original.autoCompress,
-      "autoCompress must default to true when no app data is recalled")
-  }
-
-  /// Test 6: Method is callable without crash on a fresh LXMessage.
-  func testDetermineCompressionSupportDoesNotCrash() throws {
-    let original = try makeMessage(content: "No crash")
-    // Should not throw or crash
-    XCTAssertNoThrow(original.determineCompressionSupport())
-  }
-
-  /// Test 7: Calling determineCompressionSupport twice is idempotent.
-  func testDetermineCompressionSupportIdempotent() throws {
-    let original = try makeMessage(content: "Idempotent")
-    original.determineCompressionSupport()
-    let firstResult = original.autoCompress
-    original.determineCompressionSupport()
-    XCTAssertEqual(
-      original.autoCompress, firstResult,
-      "determineCompressionSupport must be idempotent")
-  }
-
-  /// Test 8: autoCompress property has a default value of true on a new LXMessage.
-  func testAutoCompressDefaultIsTrue() throws {
-    let original = try makeMessage()
-    XCTAssertTrue(
-      original.autoCompress,
-      "autoCompress must default to true on a new LXMessage")
   }
 }

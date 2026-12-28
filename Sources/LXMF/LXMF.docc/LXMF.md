@@ -37,4 +37,3 @@ To use the package, start with <doc:Usage>. To change it, start with
 - ``LXMPeer``
 - ``PropagationEntry``
 - ``LXMSyncStrategy``
-- ``LXMDConfig``

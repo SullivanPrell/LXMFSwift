@@ -9,9 +9,10 @@
 //===----------------------------------------------------------------------===//
 
 import Foundation
-import LXMF
 import ReticulumSwift
 import XCTest
+
+@testable import LXMF
 
 /// Tests for LXMessage.determineTransportEncryption() and getPropagationStamp(targetCost:).
 final class LXMessageTransportEncryptionTests: XCTestCase {

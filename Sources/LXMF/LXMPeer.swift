@@ -73,7 +73,6 @@ public enum LXMPeerError: UInt8, Equatable, Sendable {
   case invalidStamp = 0xF5
   case throttled = 0xF6
   case notFound = 0xFD
-  case timeout = 0xFE
 }
 
 extension LXMPeerError {
@@ -371,13 +370,13 @@ public final class LXMPeer: @unchecked Sendable {
 
   // MARK: - Metadata
 
-  /// Peer metadata dict (from announce app data).
-  public var metadata: [String: String]? {
+  /// The metadata map the peer announced, keyed by the `pnMeta` constants.
+  public var metadata: MsgPack.Value? {
     peerLock.lock()
     defer { peerLock.unlock() }
     return unsafeMetadata
   }
-  private var unsafeMetadata: [String: String]? = nil
+  private var unsafeMetadata: MsgPack.Value? = nil
 
   // MARK: - Statistics
 
@@ -560,7 +559,7 @@ public final class LXMPeer: @unchecked Sendable {
     propagationStampCostFlexibility: Double?? = nil,
     peeringCost: Double?? = nil,
     peeringTimebase: TimeInterval? = nil,
-    metadata: [String: String]?? = nil
+    metadata: MsgPack.Value?? = nil
   ) {
     peerLock.lock()
     defer { peerLock.unlock() }
@@ -598,7 +597,7 @@ public final class LXMPeer: @unchecked Sendable {
     stampCost: Double,
     stampCostFlexibility: Double,
     peeringCost: Double,
-    metadata: [String: String]?
+    metadata: MsgPack.Value?
   ) {
     peerLock.lock()
     defer { peerLock.unlock() }
@@ -746,6 +745,7 @@ public final class LXMPeer: @unchecked Sendable {
       peer.unsafePropagationStampCostFlexibility = v
     }
     if let v = dblVal("peering_cost") { peer.unsafePeeringCost = v }
+    if case .map? = dict["metadata"] { peer.unsafeMetadata = dict["metadata"] }
 
     // Handled and unhandled IDs: only add if still in router's
     // propagation_entries
@@ -805,6 +805,7 @@ public final class LXMPeer: @unchecked Sendable {
     let sStampCost = unsafePropagationStampCost
     let sStampFlex = unsafePropagationStampCostFlexibility
     let sPeeringCost = unsafePeeringCost
+    let sMetadata = unsafeMetadata
     // `linkEstablishmentRate` too: `syncLinkEstablished` writes it under `peerLock`, so
     // reading it below the release would be the one guarded scalar left racing.
     let sLinkRate = linkEstablishmentRate
@@ -813,6 +814,7 @@ public final class LXMPeer: @unchecked Sendable {
     kv("destination_hash", .bytes(destinationHash))
     kv("peering_timebase", .double(sPeeringTimebase))
     kv("alive", .bool(sAlive))
+    kv("metadata", sMetadata ?? .nil)
     kv("last_heard", .double(sLastHeard))
     kv("sync_strategy", .int(Int64(sSyncStrategy.rawValue)))
     kv("last_sync_attempt", .double(sLastSyncAttempt))
@@ -848,10 +850,6 @@ public final class LXMPeer: @unchecked Sendable {
 
     // Python's shape, `[stamp, value]` (`LXMPeer.py:145`, written from the list built at `:261`). A
     // Python node reading the file would load any other shape as nothing and redo the work.
-    //
-    // `metadata` isn't written. Python stores it as a dict whose name key is `pnMetaName`, an
-    // integer, with a bytes value. This port models it as `[String: String]`, which can't express
-    // that, and a Swift-shaped map would load on a Python node and leave `peer.name` nil.
     peerLock.lock()
     let key = unsafePeeringKey
     peerLock.unlock()
@@ -960,18 +958,6 @@ public final class LXMPeer: @unchecked Sendable {
     }
   }
 
-  /// Remove message from the handled set.
-  ///
-  /// Python: `LXMPeer.remove_handled_message(transient_id)`.
-  public func removeHandledMessage(_ transientID: Data) {
-    guard let router else { return }
-    if router.peerRemoveHandled(transientID, destinationHash: destinationHash) {
-      peerLock.lock()
-      hmCountsSynced = false
-      peerLock.unlock()
-    }
-  }
-
   /// Remove message from the unhandled set.
   ///
   /// Python: `LXMPeer.remove_unhandled_message(transient_id)`.
@@ -1039,13 +1025,6 @@ public final class LXMPeer: @unchecked Sendable {
         addUnhandledMessage(tid)
       }
     }
-  }
-
-  /// Whether there are queued items awaiting processing.
-  public var hasQueuedItems: Bool {
-    peerLock.lock()
-    defer { peerLock.unlock() }
-    return !handledMessagesQueue.isEmpty || !unhandledMessagesQueue.isEmpty
   }
 
   // MARK: - Peering key generation
@@ -1777,11 +1756,6 @@ public final class LXMPeer: @unchecked Sendable {
 
   /// Display name from peer announce metadata.
   public var name: String? {
-    // Takes `peerLock` because the router writes `unsafeMetadata` from the announce-callback thread
-    // through `adoptAnnouncedTerms`.
-    peerLock.lock()
-    defer { peerLock.unlock() }
-    guard let metadata = unsafeMetadata else { return nil }
-    return metadata["name"]
+    pnName(in: metadata)
   }
 }

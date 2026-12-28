@@ -249,7 +249,6 @@ final class BackchannelPair: @unchecked Sendable {
     deliveryA = try routerA.register(identity: identityA, transport: transportA)
     deliveryB = try routerB.register(identity: identityB, transport: transportB)
 
-    transportB.ownerIdentity = identityB
     _ = try transportB.announce(destination: deliveryB)
     let deadline = Date().addingTimeInterval(2)
     while !transportA.hasPath(to: deliveryB.hash) && Date() < deadline {

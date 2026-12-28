@@ -9,9 +9,10 @@
 //===----------------------------------------------------------------------===//
 
 import Foundation
-import LXMF
 import ReticulumSwift
 import XCTest
+
+@testable import LXMF
 
 /// Covers the LXMF ticket system.
 ///

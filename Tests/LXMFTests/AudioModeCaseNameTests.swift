@@ -11,31 +11,6 @@
 import LXMF
 import XCTest
 
-/// Pins the deprecated aliases in `DeprecatedNames.swift`.
-///
-/// Each alias must resolve to the renamed declaration and read the same value.
-@available(*, deprecated, message: "Exercises deprecated aliases.")
-final class DeprecatedNameAliasTests: XCTestCase {
-
-  func testAppNameAlias() {
-    XCTAssertEqual(APP_NAME, appName)
-  }
-
-  func testSupportedFunctionalityAlias() {
-    XCTAssertEqual(SF_COMPRESSION, sfCompression)
-  }
-
-  func testPropagationNodeMetadataAliases() {
-    XCTAssertEqual(PN_META_VERSION, pnMetaVersion)
-    XCTAssertEqual(PN_META_NAME, pnMetaName)
-    XCTAssertEqual(PN_META_SYNC_STRATUM, pnMetaSyncStratum)
-    XCTAssertEqual(PN_META_SYNC_THROTTLE, pnMetaSyncThrottle)
-    XCTAssertEqual(PN_META_AUTH_BAND, pnMetaAuthBand)
-    XCTAssertEqual(PN_META_UTIL_PRESSURE, pnMetaUtilPressure)
-    XCTAssertEqual(PN_META_CUSTOM, pnMetaCustom)
-  }
-}
-
 /// Pins the case names of `AudioMode`, which are public API.
 ///
 /// A static alias can't restore a renamed case to an exhaustive `switch`. The switch below lists

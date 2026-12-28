@@ -8,9 +8,10 @@
 // SPDX-License-Identifier: LicenseRef-Reticulum
 //===----------------------------------------------------------------------===//
 
-import LXMF
 import ReticulumSwift
 import XCTest
+
+@testable import LXMF
 
 /// A message is reported delivered only when the recipient proves it.
 ///
@@ -236,7 +237,6 @@ private final class LoopbackPair: @unchecked Sendable {
     let receiverDestination = try Destination(
       identity: receiverIdentity, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    receiverTransport.ownerIdentity = receiverIdentity
     receiverTransport.register(destination: receiverDestination)
     receiverDestinationHash = receiverDestination.hash
 

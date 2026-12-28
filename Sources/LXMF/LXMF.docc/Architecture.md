@@ -13,8 +13,6 @@ How the package is organized, and where to make a change.
 | `LXMPeer.swift` | ``LXMPeer``: syncing with one other propagation node |
 | `PeerSyncContext.swift` | The router state a peer needs for one sync pass |
 | `Handlers.swift` | Announce handlers for delivery and propagation destinations |
-| `Utilities/LXMDConfig.swift` | ``LXMDConfig``: the `lxmd` config file format |
-| `DeprecatedNames.swift` | Old names that forward to the current ones |
 
 `LXMRouter.swift` is long. Its `MARK` comments divide it, so jump between them
 from the Xcode jump bar.
@@ -54,7 +52,6 @@ they translate.
 | ``LXMRouter`` | `LXMRouter.py` |
 | ``LXMPeer`` | `LXMPeer.py` |
 | ``LXStamper`` | `LXStamper.py` |
-| ``LXMDConfig`` | `Utilities/lxmd.py` |
 
 ## Common changes
 

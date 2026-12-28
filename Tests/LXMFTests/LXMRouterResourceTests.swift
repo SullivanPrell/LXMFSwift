@@ -8,9 +8,10 @@
 // SPDX-License-Identifier: LicenseRef-Reticulum
 //===----------------------------------------------------------------------===//
 
-import LXMF
 import ReticulumSwift
 import XCTest
+
+@testable import LXMF
 
 /// Tests for LXMF Resource delivery: large messages (> 319 bytes content) sent as Resources over
 /// links.
@@ -292,8 +293,8 @@ final class LXMRouterResourceTests: XCTestCase {
 
     // Configure bLink to accept resources (as register() should do for delivery links).
     bLink.resourceStrategy = .acceptAll
-    bLink.onResourceConcluded = { [weak receiverRouter] data, _, _ in
-      receiverRouter?.deliverInboundResource(data)
+    bLink.onResourceConcluded = { [weak receiverRouter] data, _, link in
+      receiverRouter?.deliverInbound(data, method: .direct, ratchetID: link.linkID)
     }
 
     // Sender side: LXMRouter on A sends a large message.
@@ -348,7 +349,6 @@ extension LXMRouterResourceTests {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDest)
 
     let aIface = LoopbackIface(name: "A")

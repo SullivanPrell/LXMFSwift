@@ -312,15 +312,22 @@ public func pnNameFromAppData(_ appData: Data?) -> String? {
   guard let appData, !appData.isEmpty else { return nil }
   guard propagationNodeAnnounceDataIsValid(appData),
     case .array(let items) = (try? MsgPack.decode(appData)),
-    items.count >= 7,
-    case .map(let pairs) = items[6]
+    items.count >= 7
   else { return nil }
-  let nameEntry = pairs.first {
-    if case .uint(let k) = $0.0 { return k == UInt64(pnMetaName) }
-    return false
-  }
-  guard let entry = nameEntry, case .bytes(let b) = entry.1, !b.isEmpty else { return nil }
-  return String(bytes: b, encoding: .utf8)
+  return pnName(in: items[6])
+}
+
+/// The node name in an announced metadata map, or `nil` when it has none.
+func pnName(in metadata: MsgPack.Value?) -> String? {
+  guard case .bytes(let name)? = pnMetadataValue(pnMetaName, in: metadata), !name.isEmpty
+  else { return nil }
+  return String(bytes: name, encoding: .utf8)
+}
+
+/// The value under one of the `pnMeta` keys in an announced metadata map.
+func pnMetadataValue(_ key: UInt8, in metadata: MsgPack.Value?) -> MsgPack.Value? {
+  guard case .map(let pairs)? = metadata else { return nil }
+  return pairs.first { $0.0.asInt == Int(key) }?.1
 }
 
 /// Decode the propagation node's stamp cost from its announce `appData`.
@@ -362,12 +369,8 @@ struct PropagationNodeAnnounce: Sendable {
   let stampCost: Double
   let stampCostFlexibility: Double
   let peeringCost: Double
-  /// `pn_config[6]`: node metadata.
-  ///
-  /// Only `pnMetaName` is carried, under the `"name"` key
-  /// `LXMPeer.name` already reads (`LXMPeer.swift:765-767`); no other key has a consumer in the
-  /// port, and string keys for them would differ from Python.
-  let metadata: [String: String]?
+  /// `pn_config[6]`: the node metadata map.
+  let metadata: MsgPack.Value
 
   init?(appData: Data?) {
     guard let appData, propagationNodeAnnounceDataIsValid(appData),
@@ -408,6 +411,6 @@ struct PropagationNodeAnnounce: Sendable {
     self.stampCost = costs[0]
     self.stampCostFlexibility = costs[1]
     self.peeringCost = costs[2]
-    self.metadata = pnNameFromAppData(appData).map { ["name": $0] }
+    self.metadata = items[6]
   }
 }

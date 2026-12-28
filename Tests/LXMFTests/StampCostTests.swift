@@ -258,18 +258,6 @@ struct StampCostTests {
     #expect(router.pnStampThrottle == 900)
   }
 
-  @Test("the lxmd template documents float costs and the stamp throttle (lxmd.py:1038-1075)")
-  func lxmdTemplate() {
-    let template = LXMDConfig.exampleConfig
-    for line in [
-      "# propagation_stamp_cost_target = 22.5", "# propagation_stamp_cost_flexibility = 3.0",
-      "# propagation_stamp_throttle = 5", "# peering_cost = 23.2",
-      "# remote_peering_cost_max = 31.5",
-    ] {
-      #expect(template.contains(line), "\(line)")
-    }
-  }
-
   // MARK: - Destinations (LXMRouter.py:106, :216-217, :422, :631-635)
 
   @Test("the delivery destination's link cost is 3.25")

@@ -185,7 +185,6 @@ private final class OpportunisticPair: @unchecked Sendable {
 
     let senderIdentity = Identity()
     let receiverIdentity = Identity()
-    receiverTransport.ownerIdentity = receiverIdentity
 
     senderRouter = LXMRouter(transport: senderTransport)
     receiverRouter = LXMRouter(transport: receiverTransport)
