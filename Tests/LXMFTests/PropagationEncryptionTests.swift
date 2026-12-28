@@ -16,8 +16,7 @@ import Testing
 
 /// Propagation packing never falls back to plaintext.
 ///
-/// Python lets a failed `destination.encrypt` raise out of `pack` (`LXMessage.py:445`). The
-/// port fell back to the plaintext payload and handed it to the propagation node.
+/// Python lets a failed `destination.encrypt` raise out of `pack` (`LXMessage.py:445`).
 @Suite("Propagation packing never carries plaintext")
 struct PropagationEncryptionTests {
 

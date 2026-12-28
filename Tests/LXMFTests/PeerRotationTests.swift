@@ -13,18 +13,17 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/043`—rotation: dropping peers that do not accept what they are offered, to
-/// keep headroom under the bound.
+/// Rotation drops peers that don't accept what they're offered, to keep headroom under the peer
+/// bound.
 ///
 /// Python's `rotate_peers()` (`LXMRouter.py:2060-2130`) is one routine whose steps depend on each
-/// other, and it is ported whole for that reason (design D4): headroom from `ROTATION_HEADROOM_PCT`,
-/// a postponement while too many peers have never been tried, a preference for fully synced peers
-/// as the pool basis, an unresponsive/waiting split gated on `prioritiseRotatingUnreachablePeers`,
-/// ordering by acceptance rate, and the `ROTATION_AR_MAX` floor.
+/// other: headroom from `ROTATION_HEADROOM_PCT`, a postponement while too many peers have never
+/// been tried, a preference for fully synced peers as the pool basis, an unresponsive/waiting split
+/// gated on `prioritiseRotatingUnreachablePeers`, ordering by acceptance rate, and the
+/// `ROTATION_AR_MAX` floor.
 ///
-/// Each test drives one step. Every one of them passes against a `rotatePeers()` that does nothing
-/// **except** the first, so the falsification for the rest is against the implemented routine with
-/// that step removed—recorded in the task notes rather than inferred.
+/// Each test drives one step. Only the first fails against a `rotatePeers()` that does nothing, so
+/// check a change to any other test with that step removed from the routine.
 final class PeerRotationTests: XCTestCase {
 
   /// Ten peers with a bound of ten: headroom is `max(1, floor(10 × 0.10))` = 1, so
@@ -46,8 +45,8 @@ final class PeerRotationTests: XCTestCase {
     return bytes
   }
 
-  /// A peer that has been tried, is reachable and idle, and has been offered messages—the
-  /// shape rotation considers.
+  /// A peer that has been tried, is reachable and idle, and has been offered messages,
+  /// the shape rotation considers.
   ///
   /// Anything a test wants different, it sets afterwards.
   @discardableResult
@@ -73,7 +72,7 @@ final class PeerRotationTests: XCTestCase {
     for index in 0..<Self.bound { addCandidate(router, index) }
   }
 
-  // MARK: - The defect
+  // MARK: - Rotating out refusing peers
 
   func testAPeerThatAcceptsNothingIsRotatedOut() {
     let router = makeRouter()
@@ -127,8 +126,8 @@ final class PeerRotationTests: XCTestCase {
     let untried = router.peers[hash(0)]!
     untried.seedStatistics(offered: 0)
     untried.seedStatistics(outgoing: 0)
-    // Someone must be droppable, or this passes for the wrong reason—and its acceptance
-    // rate must be *above* zero. `acceptanceRate` returns 0.0 for a peer offered nothing, so a
+    // Someone must be droppable, or this passes for the wrong reason, and its acceptance rate
+    // must be *above* zero. `acceptanceRate` returns 0.0 for a peer offered nothing, so a
     // droppable peer that also scores 0.0 ties with `untried`, and Swift's sort is not stable:
     // the outcome would depend on which of the two the tie-break happened to pick. Measured:
     // with both at 0.0 this test passed even with the exclusion removed.
@@ -148,7 +147,7 @@ final class PeerRotationTests: XCTestCase {
   func testNobodyIsDroppedWhenEveryCandidateIsAboveTheFloor() {
     let router = makeRouter()
     fullTable(router)
-    // Worst peer accepts 60%—above ROTATION_AR_MAX (50%).
+    // Worst peer accepts 60%: above ROTATION_AR_MAX (50%).
     router.peers[hash(0)]!.seedStatistics(outgoing: 6)
 
     router.rotatePeers()

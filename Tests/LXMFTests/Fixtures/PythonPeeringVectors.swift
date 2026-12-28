@@ -13,13 +13,12 @@ import Foundation
 /// Values captured from the Python reference implementation, not computed by this package.
 ///
 /// Everything else in this suite checks Swift against Swift. The peering workblock is a 25-round
-/// HKDF-SHA256 expansion salted with `msgpack.packb(n)` per round; if Swift's expansion diverges
-/// from Python's by one round, one salt byte or one HKDF parameter, both the generator and the
-/// validator in this package move together and every Swift-only test still passes. On the wire it
-/// surfaces as `ERROR_INVALID_KEY` (0xF3) from the peer—with **nothing the sender can log**,
-/// because the sender's own validation of its own key succeeds.
+/// HKDF-SHA256 expansion salted with `msgpack.packb(n)` per round. If Swift's expansion differs
+/// from Python's in a round, a salt byte or an HKDF parameter, this package's generator and
+/// validator move together and every Swift-only test still passes. A peer answers such a key with
+/// `ERROR_INVALID_KEY` (0xF3), and the sender can't tell why, because its own validation succeeds.
 ///
-/// Captured 2026-07-31 from `tri-test/.venv` (LXMF 1.1.0, RNS 1.4.2):
+/// Captured with LXMF 1.1.0 on RNS 1.4.2:
 ///
 /// ```python
 /// import LXMF.LXStamper as S, hashlib
@@ -31,8 +30,8 @@ import Foundation
 enum PythonPeeringVectors {
 
   /// The peering material: a 16-byte receiver identity hash followed by a 16-byte sender's.
-  /// `bytes(range(16)) * 2`—deliberately two identical halves, so a test that swapped the
-  /// operands would still pass here.
+  /// `bytes(range(16)) * 2`, two identical halves, so a test that swapped the operands
+  /// would still pass here.
   ///
   /// Operand *order* is pinned separately, against real
   /// identities, by `testPeeringIDIsReceiverThenSenderAndIs32Bytes`.
@@ -53,9 +52,8 @@ enum PythonPeeringVectors {
   ])
 
   static let cost: Double = 4
-  /// The key's value under RNS 1.6.0's fractional `stamp_value`.
-  ///
-  /// Recaptured 2026-11-14 with LXMF 1.3.0. LXMF 1.1.0 counted leading zero bits and reported 4.
+  /// The key's value under the fractional `stamp_value` of RNS 1.6.0 and later, captured with LXMF
+  /// 1.3.0.
   static let value = 4.1796875
 
   /// `WORKBLOCK_EXPAND_ROUNDS_PEERING` × 256 bytes.
@@ -72,34 +70,10 @@ enum PythonPeeringVectors {
     0xa7, 0x92, 0x4a, 0x01, 0xce, 0xef, 0x68, 0xec,
   ])
 
-  /// `msgpack.packb([peering_key, [tid_a1, tid_a2]])`—the exact offer-request payload a Python
-  /// propagation node emits (`LXMPeer.py:385`), with `key` above and two 32-byte transient IDs.
-  ///
-  /// Decodes a hex literal from this file. A nil result means a typo in the literal
-  /// below, so the empty fallback fails the test that reads it rather than trapping.
-  private static func hex(_ string: String) -> Data { Data(hex: string) ?? Data() }
-
-  static let offerPayload = hex(
-    "92c4208e7288e0fb68393d5c52bf12a24bbdd09af748a1d8e427ec81090a12edfc5218"
-      + "92c420a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
-      + "c420a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2")
-
-  static let offerTransientIDs = [
-    Data(repeating: 0xa1, count: 32),
-    Data(repeating: 0xa2, count: 32),
-  ]
-
-  /// `msgpack.packb([1234567890.5, [b"\xde\xad\xbe\xef", b"\xca\xfe"]])`—the sync resource
-  /// payload shape (`LXMPeer.py:466`): a float timestamp then a list of whole message files.
-  static let resourcePayload = hex("92cb41d26580b4a0000092c404deadbeefc402cafe")
-
-  static let resourceTimestamp = 1234567890.5
-  static let resourceBodies = [Data([0xde, 0xad, 0xbe, 0xef]), Data([0xca, 0xfe])]
-
   /// Every `LXMPeer.ERROR_*` as Python's umsgpack writes it.
   ///
   /// All eight are above 127, so all
-  /// eight are `uint8` (`0xCC`)—none of them is a msgpack `int`.
+  /// eight are `uint8` (`0xCC`), so none of them is a msgpack `int`.
   static let errorCodeWireForms: [(name: String, code: UInt8, wire: Data)] = [
     ("ERROR_NO_IDENTITY", 0xF0, Data([0xCC, 0xF0])),
     ("ERROR_NO_ACCESS", 0xF1, Data([0xCC, 0xF1])),

@@ -32,20 +32,14 @@ public enum LXMDConfig: Sendable {
   public enum SettingBacking: Equatable, Sendable {
     /// The name of the `LXMRouter` property that carries this key's value.
     case setting(String)
-    /// The port does not implement this key, for the stated reason.
-    ///
-    /// Recorded rather than omitted: the standing rule is that a divergence from the reference
-    /// is documented, never left implicit, and a key that simply vanishes from this table is
-    /// indistinguishable from one nobody noticed.
+    /// This package doesn't implement the key, for the stated reason.
     case notImplemented(reason: String)
   }
 
   /// Every peering key `exampleConfig` shows an operator, and what answers it.
   ///
-  /// `autopeer` and `autopeer_maxdepth` were in the template with nothing behind them for the
-  /// life of the port (`swift_devel/bugs/042`), which is `bugs/030`'s defect at key scale. This
-  /// table is what `PeeringSettingsGuardTests` checks the template against, so a key added to
-  /// one without the other fails rather than quietly becoming decoration.
+  /// `PeeringSettingsGuardTests` checks the template against this table, so a key added to one
+  /// without the other fails a test.
   public static let peeringSettings: [String: SettingBacking] = [
     "autopeer": .setting("autopeer"),
     "autopeer_maxdepth": .setting("autopeerMaxdepth"),
@@ -56,8 +50,7 @@ public enum LXMDConfig: Sendable {
     "remote_peering_cost_max": .setting("maxPeeringCost"),
     "from_static_only": .notImplemented(
       reason: "Out of scope, deliberately: it shares the ERROR_THROTTLED answer with the "
-        + "stamp throttle (LXMRouter.py:2292-2295) and is a different condition. "
-        + "Recorded in swift_devel/bugs/044 rather than folded into it."),
+        + "stamp throttle (LXMRouter.py:2292-2295) and is a different condition."),
   ]
 
   // MARK: - Example configuration

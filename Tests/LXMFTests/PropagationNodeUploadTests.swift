@@ -13,18 +13,15 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/021`—the propagation node's *packet* upload path.
+/// The propagation node's packet upload path.
 ///
-/// Python's `propagation_link_established` sets **both** a packet callback and the resource
-/// callbacks (`LXMRouter.py:2189-2193`); the port wired only the resource path, so
-/// `link.onDataReceived` stayed nil and ReticulumSwift's `Link` dropped the plaintext without a
-/// proof. Python clients take the packet path for any message whose propagation container fits
-/// `LINK_PACKET_MAX_CONTENT = 319` bytes (`LXMessage.py:439-441`)—an ordinary short chat
-/// message—so a Swift node worked for long messages and lost short ones, silently.
+/// Python's `propagation_link_established` sets both a packet callback and the resource callbacks
+/// (`LXMRouter.py:2189-2193`). Python clients take the packet path for any message whose
+/// propagation container fits `LINK_PACKET_MAX_CONTENT = 319` bytes (`LXMessage.py:439-441`), which
+/// is an ordinary short chat message.
 ///
-/// `LXMPropagationNodeTests` drives `handleInboundPropagationResource` directly, which is the
-/// resource path only; these tests put a real DATA packet on a real link, because the defect is
-/// which callbacks the link *has*, and no direct call can observe that.
+/// `LXMPropagationNodeTests` calls `handleInboundPropagationResource` directly. These tests put a
+/// DATA packet on a link instead, because they check which callbacks the link has.
 final class PropagationNodeTests: XCTestCase {
 
   private var tempDir: String!
@@ -75,7 +72,7 @@ final class PropagationNodeTests: XCTestCase {
     return body
   }
 
-  // MARK: - 6.7
+  // MARK: - Uploads
 
   func testSinglePacketUploadIsIngestedAndProved() throws {
     let link = try openClientLink()
@@ -109,7 +106,7 @@ final class PropagationNodeTests: XCTestCase {
   }
 
   /// The reject half of `propagation_packet` (`LXMRouter.py:2253-2256`): a payload whose stamps
-  /// do not all validate is answered with `ERROR_INVALID_STAMP` and the link is torn down—not
+  /// do not all validate is answered with `ERROR_INVALID_STAMP` and the link is torn down, not
   /// proved, not silently dropped.
   func testInvalidStampUploadIsRejectedNotProved() throws {
     let link = try openClientLink()

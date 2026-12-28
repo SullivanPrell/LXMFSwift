@@ -13,7 +13,7 @@ import Foundation
 // `import LXMF` without also importing ReticulumSwift.
 @_exported import ReticulumSwift
 
-/// LXMF application name—used for Destination naming.
+/// LXMF application name: used for Destination naming.
 /// Python: `LXMF.APP_NAME = "lxmf"`
 public let appName = "lxmf"
 
@@ -52,22 +52,22 @@ public enum Field: UInt8, Sendable {
 
 /// Keys of the reaction field's map.
 public enum ReactionField: UInt8, Sendable {
-  case reactionTo = 0x00  // Python: REACTION_TO—Bytes, full LXMessage.hash
-  case reactionContent = 0x01  // Python: REACTION_CONTENT—Bytes, reaction content in UTF-8
+  case reactionTo = 0x00  // Python's REACTION_TO: Bytes, full LXMessage.hash
+  case reactionContent = 0x01  // Python's REACTION_CONTENT: Bytes, reaction content in UTF-8
 }
 
 // MARK: - Comment dict indices (mirrors LXMF.py COMMENT_FOR)
 
 /// Keys of the comment field's map.
 public enum CommentField: UInt8, Sendable {
-  case commentFor = 0x00  // Python: COMMENT_FOR—Bytes, full LXMessage.hash
+  case commentFor = 0x00  // Python's COMMENT_FOR: Bytes, full LXMessage.hash
 }
 
 // MARK: - Continuation dict indices (mirrors LXMF.py CONTINUATION_OF)
 
 /// Keys of the continuation field's map.
 public enum ContinuationField: UInt8, Sendable {
-  case continuationOf = 0x00  // Python: CONTINUATION_OF—Bytes, full LXMessage.hash
+  case continuationOf = 0x00  // Python's CONTINUATION_OF: Bytes, full LXMessage.hash
 }
 
 // MARK: - Audio mode identifiers
@@ -75,8 +75,8 @@ public enum ContinuationField: UInt8, Sendable {
 // swift-format-ignore: AlwaysUseLowerCamelCase
 /// Codec and mode an audio field was encoded with.
 ///
-/// The `codec2_*` names keep their 1.7.1 spelling until 2.0.0: a renamed case breaks every
-/// exhaustive `switch` over this type.
+/// The `codec2_*` names match the Python constants, not Swift's lowerCamelCase: renaming a case
+/// breaks every exhaustive `switch` over this type.
 public enum AudioMode: UInt8, Sendable {
   case codec2_450PWB = 0x01  // Python: AM_CODEC2_450PWB
   case codec2_450 = 0x02  // Python: AM_CODEC2_450
@@ -116,8 +116,8 @@ public func displayNameFromAppData(_ appData: Data?) -> String? {
     guard case .array(let items) = (try? ReticulumSwift.MsgPack.decode(appData)),
       let first = items.first
     else { return nil }
-    // Accept both bin (.bytes) and str (.string)—Python 3 sends bin,
-    // Python 2 / compatibility-mode senders use the legacy str type.
+    // Accept both bin (.bytes) and str (.string). Python 3 sends bin, Python 2
+    // / compatibility-mode senders use the legacy str type.
     let rawBytes: Data
     switch first {
     case .bytes(let b) where !b.isEmpty: rawBytes = b
@@ -225,7 +225,7 @@ public func compressionSupportFromAppData(_ appData: Data?) -> Bool {
       }
     }
   }
-  // Original (pre-0.5.0) announce format: raw UTF-8—always supported
+  // Original (pre-0.5.0) announce format: raw UTF-8, always supported
   return true
 }
 
@@ -346,13 +346,14 @@ public func pnStampCostFromAppData(_ appData: Data?) -> Double? {
 /// `pnStampCostFromAppData` each re-decode the same array for one field; this type exists for the
 /// caller that needs most of them at once, rather than adding a third partial decoder.
 struct PropagationNodeAnnounce: Sendable {
-  /// `pn_config[1]`—the node's peering timebase.
+  /// `pn_config[1]`: the node's peering timebase.
   let timebase: TimeInterval
-  /// `pn_config[2]`—whether the node is currently acting as a propagation node.
+  /// `pn_config[2]`: whether the node is currently acting as a propagation
+  /// node.
   let isPropagationNode: Bool
-  /// `pn_config[3]`—per-transfer limit, in KB.
+  /// `pn_config[3]`: per-transfer limit, in KB.
   let transferLimit: Double?
-  /// `pn_config[4]`—per-sync limit, in KB.
+  /// `pn_config[4]`: per-sync limit, in KB.
   ///
   /// Python falls back to the transfer limit when unset
   /// (`:2029`, `:2044`); that fallback lives at the peering site, not here.
@@ -361,11 +362,11 @@ struct PropagationNodeAnnounce: Sendable {
   let stampCost: Double
   let stampCostFlexibility: Double
   let peeringCost: Double
-  /// `pn_config[6]`—node metadata.
+  /// `pn_config[6]`: node metadata.
   ///
   /// Only `pnMetaName` is carried, under the `"name"` key
   /// `LXMPeer.name` already reads (`LXMPeer.swift:765-767`); no other key has a consumer in the
-  /// port, and inventing string keys for them would be a divergence, not a port.
+  /// port, and string keys for them would differ from Python.
   let metadata: [String: String]?
 
   init?(appData: Data?) {

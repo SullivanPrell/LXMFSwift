@@ -68,13 +68,11 @@ final class LXMessageTests: XCTestCase {
     XCTAssertEqual(decoded.fields[0x7F] as? MsgPack.Value, timestamp)
   }
 
-  /// `unpack` must restore the `fields` dictionary, not silently drop it.
+  /// `unpack` must restore the `fields` dictionary.
   ///
-  /// Mirrors Python's `unpack_from_bytes`, which assigns `fields =
-  /// unpacked_payload[3]`. Regression guard: the inbound init defaults
-  /// `fields` to empty, so before the fix every received message lost all of
-  /// its fields (attachments, telemetry, tickets, reactions, …). The plain
-  /// `testPackUnpackRoundTrip` uses no fields, which is why this was missed.
+  /// Mirrors Python's `unpack_from_bytes`, which assigns `fields = unpacked_payload[3]`. The
+  /// inbound init defaults `fields` to empty, so a missing assignment loses every attachment,
+  /// ticket and reaction. `testPackUnpackRoundTrip` uses no fields and can't show it.
   func testPackUnpackPreservesFields() throws {
     let srcIdentity = Identity()
     let dstIdentity = Identity()
@@ -82,7 +80,7 @@ final class LXMessageTests: XCTestCase {
     let dst = try makeDestination(identity: dstIdentity)
 
     // A ticket field (nested [expiry, ticketBytes] array) plus a telemetry
-    // blob—the two field shapes that actually exercise inbound ingest.
+    // blob, the two field shapes that exercise inbound ingest.
     let expiry = 1_700_000_000
     let ticketBytes = Data([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02])
     let telemetry = Data([0x10, 0x20, 0x30, 0x40, 0x50])
@@ -256,7 +254,8 @@ final class LXMessageTests: XCTestCase {
   }
 
   func testStampCostFromAppDataNilForSingleElement() {
-    // Single-element array (old format / wrong format)—no stamp cost at index 1
+    // Single-element array (old format / wrong format), so there is no stamp
+    // cost at index 1
     let appData = MsgPack.encode(.array([.int(7)]))
     XCTAssertNil(stampCostFromAppData(appData))
   }

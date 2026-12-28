@@ -10,7 +10,7 @@
 
 // swift-format-ignore-file: AlwaysUseLowerCamelCase
 
-// Spellings public in 1.7.1, kept so 1.x stays source-compatible. Remove in 2.0.0.
+// Deprecated spellings, kept so existing callers compile. Remove at the next major release.
 
 /// Deprecated spelling of ``appName``.
 @available(*, deprecated, renamed: "appName")

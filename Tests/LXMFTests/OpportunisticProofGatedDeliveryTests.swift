@@ -21,12 +21,8 @@ import XCTest
 /// unproved opportunistic message falls through to the opportunistic branch and is sent again
 /// every `DELIVERY_RETRY_WAIT` until `MAX_DELIVERY_ATTEMPTS` fails it (`:2732-2761`).
 ///
-/// This port discarded the receipt, set `.sent`, and `processOutbound` treated `.sent` like
-/// `.delivered`: the message was dequeued and `onDelivery` fired on the next tick, whether or
-/// not anyone received it. `ProofGatedDeliveryTests` closed the same defect for DIRECT
-/// (`bugs/014`).
-///
 /// Every test here separates "received" from "proved": one drops the proof, one holds it.
+/// `ProofGatedDeliveryTests` covers DIRECT.
 final class OpportunisticProofGatedDeliveryTests: XCTestCase {
 
   // MARK: - Received but never proved
@@ -44,7 +40,7 @@ final class OpportunisticProofGatedDeliveryTests: XCTestCase {
     XCTAssertEqual(net.receivedCount, 1, "precondition: the receiver has the message")
     XCTAssertEqual(message.state, .sent, "SENT means the packet left (LXMessage.py:472)")
 
-    // The pass that used to dequeue `.sent` as delivered.
+    // This pass must not dequeue a `.sent` message as delivered.
     net.senderRouter.processOutbound()
 
     XCTAssertFalse(deliveryFired.isRaised, "no proof came back, so nothing was delivered")

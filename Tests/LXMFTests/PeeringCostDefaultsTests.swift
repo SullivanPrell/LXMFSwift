@@ -13,15 +13,14 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/048`—a propagation node's advertised costs default to the reference's values.
+/// A propagation node's advertised costs default to the reference's values.
 ///
 /// Python defaults `peering_cost` to `PEERING_COST = 18`, `propagation_stamp_cost` to
 /// `PROPAGATION_COST = 16` with a `PROPAGATION_COST_MIN = 13` floor applied in `__init__`
-/// (`LXMRouter.py:50-54, 97-103, 136`), and the flexibility to `PROPAGATION_COST_FLEX = 3`. This
-/// port hardcoded all three to `0`.
+/// (`LXMRouter.py:50-54, 97-103, 136`), and the flexibility to `PROPAGATION_COST_FLEX = 3`.
 ///
-/// A zero peering cost is not "no proof of work required" on the Python side—it is a value that
-/// can never be satisfied:
+/// A peering cost of zero doesn't mean "no proof of work" to a Python peer. It can never be
+/// satisfied:
 ///
 /// ```python
 /// # LXMF/LXMPeer.py:227-228
@@ -29,15 +28,10 @@ import XCTest
 ///     if not self.peering_cost: return False
 /// ```
 ///
-/// So a default-configured node built on this port advertises a cost every Python peer treats as
-/// permanently unmeetable. The peering succeeds, the peer sits in the table, and every sync pass
-/// postpones—silently, forever. Nothing on either side reports an error.
+/// The peering succeeds, and then every sync pass postpones with no error on either side.
 ///
-/// The three constants that *were* ported all have `default…` statics behind them
-/// (`defaultAutopeer`, `defaultMaxPeers`, `defaultMaxPeeringCost`); the three that were not are
-/// exactly the three declared as plain `= 0`. This file asserts the values and the floor, and
-/// `testTheAdvertisedCostsAreWhatAPeerReads` asserts they reach the wire, because a default that
-/// the announce builder does not read would be the same defect one layer along.
+/// This file asserts the values and the floor. `testTheAdvertisedCostsAreWhatAPeerReads` asserts
+/// that they reach the wire.
 final class PeeringCostDefaultsTests: XCTestCase {
 
   private var tempDir: String!
@@ -69,7 +63,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
       "Python PROPAGATION_COST_MIN (LXMRouter.py:52)")
   }
 
-  // MARK: - The defect
+  // MARK: - The advertised cost
 
   func testANewRouterDoesNotAdvertiseAZeroPeeringCost() {
     let router = LXMRouter(transport: Transport.unenforced())
@@ -148,7 +142,7 @@ final class PeeringCostDefaultsTests: XCTestCase {
     try router.enablePropagation(storagePath: tempDir)
 
     // Field 5 of the announce is `[stamp_cost, flexibility, peering_cost]`
-    // (`LXMRouter.py:327`)—decoded here exactly as a remote peer decodes it.
+    // (`LXMRouter.py:327`), decoded here as a remote peer decodes it.
     let announce = try XCTUnwrap(
       PropagationNodeAnnounce(appData: router.getPropagationNodeAppData()),
       "the node's own announce data must decode as a peer reads it")

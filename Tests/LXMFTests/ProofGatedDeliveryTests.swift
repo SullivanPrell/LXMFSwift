@@ -12,22 +12,16 @@ import LXMF
 import ReticulumSwift
 import XCTest
 
-/// A message is reported delivered only when the recipient proves it—`bugs/014`, task 5.1.
+/// A message is reported delivered only when the recipient proves it.
 ///
 /// The reference takes the packet receipt returned by the send call and reaches DELIVERED, and
 /// fires the application's delivery callback, only when the receiver's explicit proof validates
-/// (`LXMessage.py:482-483`, `__mark_delivered` at `:563-568`). This port called `link.send(...)`
-/// and, if it did not throw, set `.delivered` and fired `onDelivery` on the next line. Returning
-/// from a send call is not evidence of delivery: the packet may be dropped by the very next hop,
-/// and the sender's screen says it arrived.
+/// (`LXMessage.py:482-483`, `__mark_delivered` at `:563-568`). Returning from a send call is no
+/// evidence of delivery: the next hop may drop the packet.
 ///
-/// **Why the existing test cannot fail.** `LXMRouterResourceTests.swift:183` asserts that the
-/// delivery callback fires on a healthy loopback link. On a healthy link the proof always comes
-/// back, so send-time firing and proof-time firing are indistinguishable—it passes identically
-/// before and after this requirement is met. Both tests here are built so that they can only pass
-/// if the gate is real: one never lets the message arrive at all, and the other lets the message
-/// arrive but holds the proof back, so "delivered" and "received" are separated in time and can
-/// be asserted against each other.
+/// On a healthy loopback link the proof always comes back, so firing at send time and firing at
+/// proof time look the same. One test here never lets the message arrive. The other lets it arrive
+/// and holds the proof back, which separates "received" from "delivered".
 final class ProofGatedDeliveryTests: XCTestCase {
 
   // MARK: - A message that never arrives is not delivered
@@ -37,8 +31,8 @@ final class ProofGatedDeliveryTests: XCTestCase {
     let net = try LoopbackPair()
 
     // The link is up and stays up; only the LXMF payload is lost. This is the case the
-    // reference's timeout path exists for, and the one a real network produces constantly—a
-    // dropped packet, not a closed link.
+    // reference's timeout path exists for, and the one a real network produces constantly:
+    // a dropped packet, not a closed link.
     net.senderInterface.dropOutbound = { $0.destinationType == .link && $0.packetType == .data }
 
     let deliveryFired = Flag()
@@ -54,13 +48,11 @@ final class ProofGatedDeliveryTests: XCTestCase {
       "the delivery callback fired for a message the peer never received")
   }
 
-  /// Spec: "after the timeout the message is back in the outbound queue for another attempt"
-  /// and "the link is torn down, matching the reference's timeout behaviour"
-  /// (`LXMessage.py:616-621`).
+  /// After the timeout the message is back in the outbound queue for another attempt, and the link
+  /// is torn down (`LXMessage.py:616-621`).
   ///
-  /// Slow by construction: the sweep that expires receipts runs on Transport's jobs loop at a
-  /// fixed five-second interval, and driving it from a test would mean asserting against a
-  /// mechanism the daemon does not use. So this waits for one real tick.
+  /// Slow by construction: Transport's jobs loop expires receipts at a fixed five-second interval,
+  /// so this waits for one real tick.
   func testATimedOutMessageReturnsToOutboundAndTearsTheLinkDown() throws {
     let net = try LoopbackPair()
     net.senderInterface.dropOutbound = { $0.destinationType == .link && $0.packetType == .data }
@@ -89,20 +81,21 @@ final class ProofGatedDeliveryTests: XCTestCase {
         + "never returned is evidence about the link, not just the packet")
   }
 
-  /// Spec: "The user interface reflects the true state"—"a retry after a timeout is visible
-  /// rather than silent" (R3).
+  /// Spec: "The user interface reflects the true state": "a retry after a timeout is
+  /// visible rather than silent" (R3).
   ///
   /// `onDelivery` reports one terminal outcome, so an application wired only to it sees a
   /// message vanish into `.sending` and, on a timeout, nothing at all. This asserts the
   /// transitions themselves are observable, which is what the application needs to show a
-  /// dwell and a retry honestly.
+  /// dwell and a retry.
   func testEveryStateTransitionIsObservable() throws {
     let net = try LoopbackPair()
     net.senderInterface.dropOutbound = { $0.destinationType == .link && $0.packetType == .data }
     try net.senderTransport.start()
 
-    // Locked: state changes arrive on whichever thread made them—the receipt's timeout
-    // callback runs on a background queue—while the poller below reads concurrently.
+    // Locked: state changes arrive on whichever thread made them (the receipt's
+    // timeout callback runs on a background queue) while the poller below reads
+    // concurrently.
     let observed = StateLog()
     let message = try net.sendMessage(
       content: "watch me",
@@ -125,8 +118,8 @@ final class ProofGatedDeliveryTests: XCTestCase {
 
   // MARK: - Ordering, not occurrence
 
-  /// Spec: "Delivery is reported after the proof, not before"—"the ordering is asserted, not
-  /// merely the occurrence".
+  /// Spec: "Delivery is reported after the proof, not before", "the ordering is asserted,
+  /// not merely the occurrence".
   ///
   /// The message is allowed through, so the receiver really does get it; only the proof is held.
   /// That splits the two events apart, so the assertion is about which one happened first
@@ -137,7 +130,7 @@ final class ProofGatedDeliveryTests: XCTestCase {
     let received = expectation(description: "receiver got the message")
     net.onReceive = { _ in received.fulfill() }
 
-    // Hold the *data* proof travelling back towards the sender—context `.none`, which is
+    // Hold the *data* proof travelling back towards the sender, context `.none`, which is
     // the same predicate the reference uses to decide a packet is receipt-worthy
     // (`Transport.py:1113-1124` excludes the KEEPALIVE…LRPROOF range). Holding every proof
     // would block the link handshake's own LRPROOF and no link would come up at all.
@@ -170,9 +163,8 @@ final class ProofGatedDeliveryTests: XCTestCase {
 
 /// Thread-safe boolean, for callbacks that fire on a link thread while the test thread reads.
 ///
-/// The delivery callback runs on whichever thread resolved the proof; a captured `var Bool` read
-/// by the test thread is a data race even when the assertion's *answer* would be right
-/// (`swift_devel/bugs/056`).
+/// The delivery callback runs on whichever thread resolved the proof, so a captured `var Bool` read
+/// by the test thread would be a data race.
 private final class Flag: @unchecked Sendable {
   private let lock = NSLock()
   private var value = false
@@ -216,8 +208,8 @@ private final class StateLog: @unchecked Sendable {
 /// Two transports joined by a pair of loopback interfaces, either of which can drop or hold
 /// selected packets.
 ///
-/// Dropping and holding are what make this defect observable: every existing link test uses a
-/// perfect channel, where a message is always proved the instant it is sent.
+/// A perfect channel proves a message the instant it's sent, so a test needs dropping or holding to
+/// tell sent from delivered.
 // `@unchecked Sendable`: a test harness whose fields are set before any traffic.
 private final class LoopbackPair: @unchecked Sendable {
   let senderTransport = Transport.unenforced()
@@ -279,7 +271,7 @@ private final class LoopbackPair: @unchecked Sendable {
     self.link = link
 
     // Wire the responder side the way an inbound link is wired in production, so the
-    // receiver's router actually parses what arrives.
+    // receiver's router parses what arrives.
     if let responder = receiverTransport.links[link.linkID!] {
       receiverTransport.registeredDestinations[receiverDestinationHash]?
         .onLinkEstablished?(responder)

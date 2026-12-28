@@ -13,16 +13,15 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/043`—the peer table has a ceiling and a guarded way out.
+/// The peer table has a ceiling and a guarded way out.
 ///
 /// Python bounds the table at `MAX_PEERS = 20` (`LXMRouter.py:43`) and enforces it inside `peer()`
-/// (`:2032`), the single point every peering passes through, so no caller can peer around it. It
-/// removes peers through `unpeer()` (`:2049-2057`), which is guarded by the peering timebase and
-/// is the removal path used by rotation (`:2122`), by the peering-cost ceiling (`:2008`) and by the
-/// remote control verb `peer_unpeer_request` (`:864`).
+/// (`:2032`), which every peering passes through. It removes peers through `unpeer()`
+/// (`:2049-2057`), which is guarded by the peering timebase and used by rotation (`:2122`), the
+/// peering-cost ceiling (`:2008`) and the remote control verb `peer_unpeer_request` (`:864`).
 ///
-/// The cost of an unbounded table is not one dictionary entry per peer: each peer carries an
-/// unhandled-message set spanning the whole store, so it is one queue per peer.
+/// Each peer carries an unhandled-message set spanning the whole store, so an unbounded table costs
+/// one queue per peer.
 final class PeerTableBoundTests: XCTestCase {
 
   private func makeRouter() -> LXMRouter { LXMRouter(transport: Transport.unenforced()) }

@@ -13,21 +13,15 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/055`, step 5—what a read of shared propagation state is *guaranteed to be*.
+/// What a read of shared propagation state is guaranteed to be: a coherent snapshot, not a live
+/// view, which can't reach back into the router.
 ///
-/// Encapsulation removed the unsynchronized write path. These pin the other half: that what comes
-/// back is a coherent snapshot rather than a live view, and that holding it cannot reach back into
-/// the router.
+/// Only `testIteratingAMessageStoreSnapshotDuringConcurrentMutationCompletes` proves the lock. It
+/// crashes without it. The other four are true of any value-typed property, and guard the shape of
+/// the API.
 ///
-/// **Only one of these five is evidence for the lock**—`testIteratingAMessageStoreSnapshotDuringConcurrentMutationCompletes`,
-/// which segfaults without
-/// it. The other four are true of any value-typed property and would pass against the code this
-/// change replaced; each says so on itself. They are regression guards for the *shape*, not proof
-/// of the fix, and an earlier version of this file's header implied otherwise.
-///
-/// Python gets the iteration property by iterating `self.propagation_entries.copy()` rather than
-/// the dictionary itself (`LXMRouter.py:1149`, `:1189`); the Swift accessor takes the copy for the
-/// caller, because callers cannot be relied upon to do it.
+/// Python iterates `self.propagation_entries.copy()` instead of the dictionary itself
+/// (`LXMRouter.py:1149`, `:1189`). The Swift accessor takes the copy for the caller.
 final class SnapshotSemanticsTests: XCTestCase {
 
   private var tempDir: String!
@@ -60,11 +54,7 @@ final class SnapshotSemanticsTests: XCTestCase {
     return (router, ids)
   }
 
-  /// **Observed red before the fix.
-  ///
-  /// ** Against the stored `public var` this is a race on the live
-  /// dictionary, and the whole suite took SIGSEGV—an unguarded read hitting a rehash is a
-  /// crash, not a stale value. Recorded in task 1.2's notes with the ThreadSanitizer report.
+  /// Without the lock, this read can hit the dictionary while it rehashes, which crashes.
   func testIteratingAMessageStoreSnapshotDuringConcurrentMutationCompletes() throws {
     let (router, ids) = try makeStore()
 
@@ -105,17 +95,11 @@ final class SnapshotSemanticsTests: XCTestCase {
     wait(for: [done], timeout: 180)
   }
 
-  /// **This would pass against the pre-fix stored `public var` too**, and saying otherwise would
-  /// be claiming a proof this does not give.
+  /// Copy-on-write makes this true of any `Dictionary`-valued property, locked or not, so it
+  /// doesn't prove the lock.
   ///
-  /// Swift's copy-on-write makes it true of any
-  /// `Dictionary`-valued property, locked or not.
-  ///
-  /// It is here for a different regression: someone deciding the accessor should hand back the
-  /// live storage—via `inout`, an `UnsafeMutablePointer`, or by making the store a class—at
-  /// which point every other guarantee in this file collapses. The lock is proved by
-  /// `testIteratingAMessageStoreSnapshotDuringConcurrentMutationCompletes`, which does segfault
-  /// without it.
+  /// It guards against an accessor that hands back the live storage, for example through `inout`,
+  /// an `UnsafeMutablePointer`, or a store that is a class.
   func testMutatingAMessageStoreSnapshotDoesNotReachTheRouter() throws {
     let (router, ids) = try makeStore()
     let before = router.propagationEntries.count
@@ -162,7 +146,7 @@ final class SnapshotSemanticsTests: XCTestCase {
   /// The limit of the guarantee, stated so nobody reads more into it than is there.
   ///
   /// A peer-table snapshot copies the *dictionary*. Its elements are `LXMPeer` references, and
-  /// two snapshots taken at different times hand back the same objects—which is correct, and
+  /// two snapshots taken at different times hand back the same objects, which is correct, and
   /// is why `LXMPeer`'s own properties had to be converted in the same change. A snapshot of a
   /// table of classes is not a deep copy and does not pretend to be one.
   func testAPeerTableSnapshotSharesItsPeerObjects() throws {

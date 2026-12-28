@@ -13,7 +13,7 @@ import XCTest
 
 @testable import LXMF
 
-/// The outbound retry loop against the reference's numbers and gate—`bugs/013 §9`.
+/// The outbound retry loop against the reference's numbers and gate.
 ///
 /// Three constants and one comparison decide how fast a message converges on a destination
 /// the sender has no path to. The reference (LXMF 1.2.0, `LXMRouter.py:32-38`):
@@ -23,15 +23,12 @@ import XCTest
 ///     PATH_REQUEST_WAIT     = 7
 ///     MAX_PATHLESS_TRIES    = 1
 ///
-/// and the opportunistic gate is `delivery_attempts <= attempt_limit` (`LXMRouter.py:2806`), so
-/// an opportunistic message is tried six times before `fail_message`. The port shipped `2 / 12 / 15`
-/// (the middle one is LXMF's pre-0.2.8 value) and fails fast on `>=`—every number an
-/// interop partner would time is different, and delivery to a pathless destination converges
-/// roughly twice as slowly as the reference's.
+/// The opportunistic gate is `delivery_attempts <= attempt_limit` (`LXMRouter.py:2806`), so an
+/// opportunistic message is tried six times before `fail_message`.
 ///
-/// Every test here drives `processOutbound()` pass by pass, resetting `nextDeliveryAttempt`
-/// between passes: the waits themselves are asserted from the timestamps the router writes,
-/// never waited out on a clock.
+/// Every test here drives `processOutbound()` pass by pass and resets `nextDeliveryAttempt` between
+/// passes. The waits are asserted from the timestamps the router writes, never waited out on a
+/// clock.
 final class OutboundRetryParityTests: XCTestCase {
 
   // MARK: - The constants are the reference's
@@ -54,7 +51,7 @@ final class OutboundRetryParityTests: XCTestCase {
 
   // MARK: - Pathless opportunistic pacing
 
-  /// One pathless try, then the path request—with the reference's waits on each side.
+  /// One pathless try, then the path request, with the reference's waits on each side.
   /// `LXMRouter.py:2811-2817` (path request after MAX_PATHLESS_TRIES) and `:2835-2838`
   /// (retry spacing of the try itself).
   func testOnePathlessTryThenPathRequestWithReferenceWaits() throws {
@@ -72,7 +69,7 @@ final class OutboundRetryParityTests: XCTestCase {
       msg.nextDeliveryAttempt - before1, 10, accuracy: 0.5,
       "a failed try is spaced by DELIVERY_RETRY_WAIT = 10 (LXMRouter.py:34,:2838)")
 
-    // Pass 2: attempts == MAX_PATHLESS_TRIES and still no path—request one.
+    // Pass 2: attempts == MAX_PATHLESS_TRIES and still no path, so request one.
     msg.nextDeliveryAttempt = 0
     let before2 = Date().timeIntervalSince1970
     net.router.processOutbound()
@@ -156,8 +153,8 @@ final class OutboundRetryParityTests: XCTestCase {
   /// a message whose path entry outlived the route.
   func testStalePathIsDroppedAndRediscovered() throws {
     // Two transports on a synchronous wire: B announces a delivery destination, so A
-    // holds a real path table entry and can recall B's identity—a path that *looks*
-    // healthy, which is exactly what a stale entry looks like.
+    // holds a real path table entry and can recall B's identity, so the path *looks*
+    // healthy, as a stale one does.
     let transportA = Transport.unstamped()
     let transportB = Transport.unstamped()
     let ifaceA = PeerSyncLoopInterface(name: "a")
@@ -229,8 +226,8 @@ final class OutboundRetryParityTests: XCTestCase {
 // MARK: - Harness
 
 /// One router on one transport with a recording interface and a destination that is
-/// deliberately unknown: no announce is ever processed, so `recall` fails and no path
-/// exists—the exact situation the pathless retry ladder exists for.
+/// unknown: no announce is ever processed, so `recall` fails and no path exists, the
+/// exact situation the pathless retry ladder exists for.
 // `@unchecked Sendable`: a test harness whose fields are set before any traffic.
 final class SingleNode: @unchecked Sendable {
   let transport = Transport.unstamped()

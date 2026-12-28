@@ -52,9 +52,9 @@ public enum PropagationTransferState: Equatable, Sendable {
 /// for one or more registered delivery identities.
 ///
 /// Mirrors the core delivery loop of Python's `LXMRouter`:
-///   * Opportunistic—send as a plain RNS Packet without establishing a link.
-///   * Direct—establish an RNS Link and deliver as a packet (small
-///                     messages) or Resource (large messages).
+///   * Opportunistic: send as a plain RNS Packet without establishing a link.
+///   * Direct: establish an RNS Link and deliver as a packet (small messages)
+///                     or Resource (large messages).
 ///
 /// `@unchecked Sendable`: link, resource and announce callbacks reach it from ReticulumSwift's
 /// threads. Its tables are read and written under `lock`, and its settings are `@Locked`.
@@ -206,10 +206,9 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Python: `LXMRouter.pending_outbound`.
   ///
-  /// Read-only, for the reasons on `propagationEntries` (`swift_devel/bugs/055`): the router
-  /// mutates the array under `lock` on the send, process and cancel paths, so an unlocked read
-  /// races those writes (`swift_devel/bugs/056` observed exactly that from a test poll). The
-  /// snapshot is of the *array*; its elements are `LXMessage` class references.
+  /// Read-only, for the reasons on `propagationEntries`: the router mutates the array under `lock`
+  /// on the send, process and cancel paths. The snapshot is of the array. Its elements are
+  /// `LXMessage` class references.
   var pendingOutbound: [LXMessage] {
     lock.lock()
     defer { lock.unlock() }
@@ -263,8 +262,8 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Sets the propagation node to use for outbound propagated delivery, or clears it with `nil`.
   ///
-  /// Python: `LXMRouter.set_outbound_propagation_node` (`LXMRouter.py:481-490`). Python also
-  /// tears down an open link to a different node there; this port doesn't yet.
+  /// Python: `LXMRouter.set_outbound_propagation_node` (`LXMRouter.py:481-490`). Unlike Python,
+  /// this doesn't tear down an open link to a different node.
   public func setOutboundPropagationNode(_ destinationHash: Data?) {
     outboundPropagationNode = destinationHash
   }
@@ -297,7 +296,7 @@ public final class LXMRouter: @unchecked Sendable {
   }
   private var unsafePropagationTransferState: PropagationTransferState = .idle
 
-  /// Progress of the current propagation sync (0.0–1.0).
+  /// Progress of the current propagation sync (0.0 to 1.0).
   ///
   /// Mirrors Python's `LXMRouter.propagation_transfer_progress`.
   public internal(set) var propagationTransferProgress: Double {
@@ -317,9 +316,8 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// When the sync machine last moved: any state transition or progress update refreshes it.
   ///
-  /// Port-only, feeding the stall bound in `cleanLinks(syncStallTimeout:)`. The reference has
-  /// no equivalent because it has no bound for a live-but-stuck transfer—its watchdog only
-  /// catches links that die (`swift_devel/bugs/020`, design D5).
+  /// Port-only: it feeds the stall bound in `cleanLinks(syncStallTimeout:)`. The reference has no
+  /// bound for a live but stuck transfer, because its watchdog only catches links that die.
   var propagationTransferLastActivity: TimeInterval {
     lock.lock()
     defer { lock.unlock() }
@@ -443,7 +441,7 @@ public final class LXMRouter: @unchecked Sendable {
   /// (for `has_message`).
   ///
   /// The timestamp is what lets `cleanTransientIDCaches`
-  /// expire them—without it the cache grows for the lifetime of the install
+  /// expire them; without it the cache grows for the lifetime of the install
   /// and is persisted to disk in full on every save.
   /// Mirrors Python's `locally_delivered_transient_ids` dict.
   var locallyDeliveredTransientIDs: [Data: TimeInterval] = [:]
@@ -483,7 +481,7 @@ public final class LXMRouter: @unchecked Sendable {
   static let jobPeerSyncInterval = 6  // JOB_PEERSYNC_INTERVAL
   static let jobPeerIngestInterval = 6  // JOB_PEERINGEST_INTERVAL = JOB_PEERSYNC_INTERVAL
   static let jobRotateInterval = 56 * jobPeerIngestInterval  // JOB_ROTATE_INTERVAL
-  /// Not a reference interval—see the `savePeers` entry's `addedBecause`. 30 ticks is two
+  /// Not a reference interval; see the `savePeers` entry's `addedBecause`. 30 ticks is two
   /// minutes at the 4 s processing interval: frequent enough that an unannounced termination
   /// loses little, rare enough that it is not rewriting the peer file behind every sync.
   static let jobSaveInterval = 30
@@ -499,11 +497,9 @@ public final class LXMRouter: @unchecked Sendable {
   /// Seconds a client sync may sit with no state transition and no progress before
   /// `cleanLinks` fails it and tears its link down.
   ///
-  /// **Port-only** (design D5, `bugs/020`):
-  /// the reference has no bound for a live-but-stuck transfer. Sized above
-  /// `propagationLinkMaxInactivity` so the RNS inactivity teardown—whose closure the state
-  /// machine maps—gets the first move, and the stall bound only ever catches a link that
-  /// stayed nominally busy (keepalives count as data) while its transfer went nowhere.
+  /// Port-only: the reference has no bound for a live but stuck transfer. It's longer than
+  /// `propagationLinkMaxInactivity`, so the RNS inactivity teardown acts first, and this bound only
+  /// catches a link that keepalives hold open while its transfer goes nowhere.
   public static let propagationSyncStallTimeout: TimeInterval = 240
 
   // MARK: - Priority and ignore lists
@@ -589,17 +585,12 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Python: `LXMRouter.propagation_entries` (`LXMRouter.py:222`).
   ///
-  /// Read-only in public. Every write inside the router happens under `lock`, and a
-  /// `Dictionary` write is not atomic—a consumer reading the stored property directly could
-  /// observe a partially rehashed table rather than a merely stale value, which is a segfault
-  /// and not a wrong answer (`swift_devel/bugs/055`).
+  /// Read-only in public. The router writes it under `lock`, and a `Dictionary` write isn't atomic,
+  /// so an unlocked read could see a partly rehashed table and crash. Python needs no lock here,
+  /// because the GIL makes a `dict` get or set atomic.
   ///
-  /// Python needs none of this: `propagation_entries` is a plain public attribute
-  /// (`LXMRouter.py:222`) and CPython's GIL makes a `dict` get/set atomic. The lock is a Swift
-  /// mechanism divergence, and this accessor is what keeps it from being bypassable.
-  ///
-  /// The value returned is a snapshot taken under the lock. Under copy-on-write that is a
-  /// retain, not a copy, so it costs nothing until the router's next write.
+  /// The value returned is a snapshot taken under the lock. Copy-on-write makes that a retain, not
+  /// a copy, until the router's next write.
   public var propagationEntries: [Data: PropagationEntry] {
     lock.lock()
     defer { lock.unlock() }
@@ -611,12 +602,10 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Python: `LXMRouter.peers`.
   ///
-  /// Read-only in public, for the reasons on `propagationEntries` (`swift_devel/bugs/055`).
+  /// Read-only in public, for the reasons on `propagationEntries`.
   ///
-  /// The snapshot is of the *dictionary*, not of the peers. Its elements are class references to
-  /// objects whose own state is guarded by `LXMPeer.peerLock`, so a synchronized read of this
-  /// table followed by an unsynchronized read of a peer would be a false reassurance—which is
-  /// why `LXMPeer`'s own properties are in scope for the same change.
+  /// The snapshot is of the dictionary, not of the peers. Its elements are class references, and
+  /// `LXMPeer.peerLock` guards their state.
   public var peers: [Data: LXMPeer] {
     lock.lock()
     defer { lock.unlock() }
@@ -660,11 +649,11 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Minimum proof-of-work stamp cost required for messages accepted by this node.
   ///
-  /// The floor is applied to the **initialiser argument**, not to this property—the reference
+  /// The floor is applied to the **initialiser argument**, not to this property: the reference
   /// clamps `propagation_cost` in `__init__` (`LXMRouter.py:136`) and leaves later attribute
   /// assignment alone. A node cheaper to flood than the network assumes any node is undermines
-  /// every other node's spam control, not just its own, so the configured value is clamped;
-  /// a caller that reaches past the initialiser has, as in Python, taken responsibility.
+  /// every other node's spam control, not just its own, so the configured value is clamped; a
+  /// caller that reaches past the initialiser has, as in Python, taken responsibility.
   @Locked public var propagationStampCost: Double = LXMRouter.defaultPropagationStampCost
 
   /// Flexibility (±) on the stamp cost requirement.
@@ -677,7 +666,7 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// **Not zero.** Python's `peering_key_ready` opens with `if not self.peering_cost: return
   /// False` (`LXMPeer.py:228`), so a node advertising 0 is one no Python peer can ever finish
-  /// peering with—it postpones every sync pass, silently, with no error on either side.
+  /// peering with. It postpones every sync pass, silently, with no error on either side.
   @Locked public var peeringCost: Double = LXMRouter.defaultPeeringCost
 
   /// How long this node refuses a remote that sent messages with invalid stamps.
@@ -709,7 +698,7 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Python: `LXMRouter.static_peers` (`:211-219`). A static peer is the operator's declared
   /// upstream rather than a discovered one, so it is exempt from rotation (`:2092`) and from the
-  /// unreachability cull (`:2140`)—losing it is not something discovery can repair.
+  /// unreachability cull (`:2140`), because discovery cannot replace it.
   public var staticPeers: Set<Data> {
     lock.lock()
     defer { lock.unlock() }
@@ -725,9 +714,9 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// The furthest, in hops, a node may be and still be peered with automatically.
   ///
-  /// Python: `LXMRouter.AUTOPEER_MAXDEPTH = 4` (`:45`). Note that `lxmd`'s example configuration
-  /// suggests 6 (`Utilities/lxmd.py:995`)—that is the daemon's suggestion to an operator, not
-  /// the router's default, and the port keeps both as the reference has them.
+  /// Python: `LXMRouter.AUTOPEER_MAXDEPTH = 4` (`:45`). `lxmd`'s example configuration suggests
+  /// 6 (`Utilities/lxmd.py:995`). That is the daemon's suggestion to an operator, not the
+  /// router's default, and the port keeps both as the reference has them.
   @Locked public var autopeerMaxdepth: Int = LXMRouter.defaultAutopeerMaxdepth
 
   /// Remotes whose offers are refused until the recorded time, keyed by propagation destination
@@ -836,7 +825,9 @@ public final class LXMRouter: @unchecked Sendable {
   private var deliveryAnnounceHandler: LXMFDeliveryAnnounceHandler?
   private var propagationNodeAnnounceHandler: PropagationNodeAnnounceHandler?
 
-  /// Periodic job timer—mirrors Python's `LXMRouter.jobloop()` / `PROCESSING_INTERVAL = 4`.
+  /// Periodic job timer.
+  ///
+  /// Mirrors Python's `LXMRouter.jobloop()` / `PROCESSING_INTERVAL = 4`.
   @Locked private var jobTimer: DispatchSourceTimer?
 
   /// How many job ticks between reaps of `incomingDeliveryResources`.
@@ -876,8 +867,8 @@ public final class LXMRouter: @unchecked Sendable {
   ///     fall and still be accepted.
   ///   - peeringCost: what this node charges to peer with it. **Never pass 0**: Python's
   ///     `peering_key_ready` treats a falsy peering cost as permanently unsatisfiable
-  ///     (`LXMPeer.py:228`), so a node advertising 0 is one no Python peer can finish peering
-  ///     with—it postpones every sync pass forever, with no error on either side.
+  ///     (`LXMPeer.py:228`), so a node advertising 0 is one no Python peer can finish
+  ///     peering with. It postpones every sync pass forever, with no error on either side.
   public init(
     transport: Transport,
     propagationStampCost: Double = LXMRouter.defaultPropagationStampCost,
@@ -1002,18 +993,21 @@ public final class LXMRouter: @unchecked Sendable {
     // Small message: plain data packet on the link.
     //
     // Python wire format differences by delivery method:
-    //   DIRECT—sender puts self.packed (FULL bytes, dest hash included) on the link.
-    //                 Receiver's delivery_packet: `lxmf_data = data`—no prefix added.
-    //   OPPORTUNISTIC—sender strips dest hash: `packed[DESTINATION_LENGTH:]`.
-    //                   Receiver's delivery_packet: prepends `packet.destination.hash + data`.
+    //   DIRECT: sender puts self.packed (FULL bytes, dest hash included) on the
+    //   link.
+    //                 Receiver's delivery_packet: `lxmf_data = data`: no prefix
+    //                 added.
+    //   OPPORTUNISTIC: sender strips dest hash (`packed[DESTINATION_LENGTH:]`).
+    //                   Receiver's delivery_packet: prepends
+    //                   `packet.destination.hash + data`.
     //
     // For link-based (DIRECT) delivery, `data` already contains the full packed message.
-    // Do NOT prepend destHash—it's already the first 16 bytes of `data`.
+    // Do NOT prepend destHash. It's already the first 16 bytes of `data`.
     link.onDataReceived = { [weak self] data, inboundLink in
-      // Prove receipt immediately—mirrors Python LXMRouter.delivery_packet
+      // Prove receipt immediately. Mirrors Python LXMRouter.delivery_packet
       // which calls `packet.prove()` before any other processing (line 1825).
-      // Without this, the sender's PacketReceipt times out and the message
-      // is retransmitted in a loop.
+      // Without this, the sender's PacketReceipt times out and the message is
+      // retransmitted in a loop.
       inboundLink.proveInboundData()
 
       guard let self else { return }
@@ -1025,9 +1019,9 @@ public final class LXMRouter: @unchecked Sendable {
       msg.incoming = true
       msg.state = .delivered
 
-      // Validate the signature if the source identity is known;
-      // otherwise deliver immediately as unverified (SOURCE_UNKNOWN),
-      // matching Python—never hold the message back. See bug 006.
+      // Validate the signature if the source identity is known; otherwise
+      // deliver immediately as unverified (SOURCE_UNKNOWN), matching Python,
+      // never hold the message back.
       if let srcIdentity = self.transport.recall(identity: msg.sourceHash) {
         msg.validateSignature(knownIdentity: srcIdentity)
         self.finalizeInboundDelivery(msg)
@@ -1160,8 +1154,9 @@ public final class LXMRouter: @unchecked Sendable {
   public func getPropagationNodeAppData() -> Data {
     let ts = Int64(Date().timeIntervalSince1970)
     let nodeState = isPropagationNode
-    // Python validation requires int(data[3]) and int(data[4]) to succeed—nil is rejected.
-    // Use Python's default PROPAGATION_LIMIT=256 and SYNC_LIMIT=10240 when unset.
+    // Python validation requires int(data[3]) and int(data[4]) to succeed, so nil is
+    // rejected. Use Python's default PROPAGATION_LIMIT=256 and SYNC_LIMIT=10240 when
+    // unset.
     let perTransferLimit: MsgPack.Value = .int(Int64(propagationPerTransferLimit ?? 256))
     let perSyncLimit: MsgPack.Value = .int(Int64(propagationPerSyncLimit ?? 10240))
     let costs = [propagationStampCost, propagationStampCostFlexibility, peeringCost]
@@ -1335,8 +1330,8 @@ public final class LXMRouter: @unchecked Sendable {
   )
     -> (expiry: TimeInterval, ticket: Data)?
   {
-    // Note: manual unlock (not `defer`) so a new ticket can be persisted
-    // outside the lock—`NSLock` is not reentrant and `saveAvailableTickets`
+    // Manual unlock (not `defer`) so a new ticket can be persisted outside the
+    // lock, because `NSLock` is not reentrant and `saveAvailableTickets`
     // reacquires it.
     lock.lock()
     let now = Date().timeIntervalSince1970
@@ -1589,11 +1584,9 @@ public final class LXMRouter: @unchecked Sendable {
 
   // MARK: - Inbound message resource transfers
   //
-  // A large inbound message arrives as a Resource, which can take a long time
-  // over a slow or multi-hop path. Tracking the in-flight transfers lets a UI
-  // show what is arriving and lets the user abort one that is unwanted or
-  // oversized, rather than being forced to wait it out.
-  // Mirrors Python LXMF 1.1.0 (commit d909619).
+  // A large inbound message arrives as a Resource, which can take a long time over a slow or
+  // multi-hop path. Tracking the transfers in flight lets a UI show what is arriving and lets the
+  // user cancel one.
 
   /// Whether a transfer is still running (Python's `status < RNS.Resource.COMPLETE`).
   private static func isActive(_ transfer: ResourceTransfer) -> Bool {
@@ -1699,8 +1692,8 @@ public final class LXMRouter: @unchecked Sendable {
     lock.unlock()
   }
 
-  /// Returns the delivery progress (0.0–1.0) for a pending message identified by hash,
-  /// or `nil` if no such message is pending.
+  /// Returns the delivery progress (0.0 to 1.0) for a pending message identified by
+  /// hash, or `nil` if no such message is pending.
   ///
   /// A message waiting for a deferred stamp counts as pending.
   ///
@@ -1723,9 +1716,8 @@ public final class LXMRouter: @unchecked Sendable {
   /// ingest, the ignore list and duplicate suppression all apply. Stamp enforcement is
   /// waived for paper messages (`:2489`, `is_paper_message → no_stamp_enforcement`).
   ///
-  /// Calling the application callback directly instead—as this did—skipped all of
-  /// it, so an ignored sender's paper message was delivered and a re-scanned QR was
-  /// delivered twice (`bugs/026`).
+  /// Always go through that path. Calling the application callback directly would deliver an
+  /// ignored sender's message, and would deliver a QR code twice when it's scanned twice.
   ///
   /// - Returns: `true` when the message was delivered to the application, `false` when
   ///   the inbound path dropped it (ignored sender, duplicate, failed stamp).
@@ -1742,10 +1734,9 @@ public final class LXMRouter: @unchecked Sendable {
     let destination = deliveryDestinations[destHash]
     lock.unlock()
     guard let destination else {
-      // Python returns True here having done nothing (it would queue the message for
-      // propagation, which a paper message never is). Reporting a failure the caller
-      // can act on is the point of this change—a scanned QR addressed elsewhere is
-      // not an ingest that succeeded.
+      // Python returns True here having done nothing (it would queue the message for propagation,
+      // which a paper message never is). This port throws, because a scanned QR code addressed
+      // elsewhere wasn't ingested.
       throw LXMessage.LXMessageError.noMatchingDeliveryDestination
     }
     guard let plaintext = try? destination.decrypt(ciphertext) else {
@@ -1849,9 +1840,8 @@ public final class LXMRouter: @unchecked Sendable {
   /// Call `processOutbound()` to attempt
   /// sending, or set up a periodic timer to drive delivery retries.
   ///
-  /// Throws an `IOError` if the message's desired method is `.propagated` but
-  /// no `outboundPropagationNode` is configured.
-  /// Mirrors Python `LXMRouter.handle_outbound()` guard added in 0.9.9.
+  /// Throws an `IOError` if the message's desired method is `.propagated` but no
+  /// `outboundPropagationNode` is configured, as Python `LXMRouter.handle_outbound()` does.
   public func send(_ message: LXMessage) throws {
     if message.desiredMethod == .propagated && outboundPropagationNode == nil {
       message.state = .failed
@@ -1889,8 +1879,8 @@ public final class LXMRouter: @unchecked Sendable {
       try message.pack()
     }
 
-    // LXMRouter.py:1845-1850—an opportunistic message to a destination with no path requests
-    // one up front, and waits for it rather than trying a pathless attempt first.
+    // LXMRouter.py:1845-1850: an opportunistic message to a destination with no path
+    // requests one up front, and waits for it rather than trying a pathless attempt first.
     var unknownPathRequested = false
     if message.method == .opportunistic && !transport.hasPath(to: message.destinationHash) {
       requestPath(message.destinationHash)
@@ -2164,8 +2154,8 @@ public final class LXMRouter: @unchecked Sendable {
     // LXMF 1.2.1 `LXMRouter.py:2854-2855`: a held message neither attempts nor fails.
     guard !slowPathHeld(msg, target: destHash) else { return }
 
-    // LXMRouter.py:2806—the gate is `<=`, so the message gets attemptLimit + 1 attempts. Past
-    // it, the message fails once its last attempt is due (`:2844-2846`).
+    // LXMRouter.py:2806: the gate is `<=`, so the message gets attemptLimit + 1 attempts.
+    // Past it, the message fails once its last attempt is due (`:2844-2846`).
     guard msg.deliveryAttempts <= attemptLimit(msg) else {
       if attemptDue(msg, destinationHash: destHash) { failMessage(msg) }
       return
@@ -2184,7 +2174,7 @@ public final class LXMRouter: @unchecked Sendable {
       return
     }
 
-    // LXMRouter.py:2818-2834—a path that carried an attempt and hasn't delivered by
+    // LXMRouter.py:2818-2834: a path that carried an attempt and hasn't delivered by
     // MAX_PATHLESS_TRIES + 1 attempts is stale: drop it and rediscover, unless a path request
     // is already pending, rather than retrying into the dead path until the message fails.
     if msg.deliveryAttempts == LXMRouter.maxPathlessTries + 1 && pathKnown && msg.sentOnPath {
@@ -2204,8 +2194,8 @@ public final class LXMRouter: @unchecked Sendable {
       return
     }
 
-    // LXMRouter.py:2835-2843—the attempt is counted and spaced before the send, whether or
-    // not the send itself can proceed.
+    // LXMRouter.py:2835-2843: the attempt is counted and spaced before the send, whether
+    // or not the send itself can proceed.
     msg.deliveryAttempts += 1
     msg.sentOnPath = pathKnown
     msg.sentOnSlowPath = slowPath(destHash)  // LXMF 1.2.1 `LXMRouter.py:2887`
@@ -2243,9 +2233,9 @@ public final class LXMRouter: @unchecked Sendable {
       data: ciphertext
     )
     do {
-      // `bugs/014`: only the receipt's proof marks the message delivered. The reference hangs
-      // `__mark_delivered` on the receipt (`LXMessage.py:475`); an unproved message stays SENT
-      // and is sent again.
+      // Only the receipt's proof marks the message delivered. The reference hangs
+      // `__mark_delivered` on the receipt (`LXMessage.py:475`). An unproved message stays SENT and
+      // is sent again.
       let receipt = try transport.send(packet)
       // Before the callback is set: a proof that already arrived replays on assignment, and
       // would otherwise be overwritten back to `.sent`.
@@ -2335,14 +2325,14 @@ public final class LXMRouter: @unchecked Sendable {
     // LXMF 1.2.1 `LXMRouter.py:2902-2903`.
     guard !slowPathHeld(msg, target: destHash) else { return }
 
-    // LXMRouter.py:2852—`<=`, as in the opportunistic gate. Past it, the message fails once its
-    // last attempt is due (`:2931-2933`).
+    // LXMRouter.py:2852: `<=`, as in the opportunistic gate. Past it, the message fails once
+    // its last attempt is due (`:2931-2933`).
     guard msg.deliveryAttempts <= attemptLimit(msg) else {
       if attemptDue(msg, destinationHash: destHash) { failMessage(msg) }
       return
     }
 
-    // LXMRouter.py:2856-2867—a direct link first, then a backchannel.
+    // LXMRouter.py:2856-2867: a direct link first, then a backchannel.
     lock.lock()
     let existingLink = directLinks[destHash] ?? backchannelLinks[destHash]
     lock.unlock()
@@ -2382,7 +2372,7 @@ public final class LXMRouter: @unchecked Sendable {
       return
     }
 
-    // LXMRouter.py:2906-2929—no link, so establish one once an attempt is due.
+    // LXMRouter.py:2906-2929: no link, so establish one once an attempt is due.
     guard attemptDue(msg, destinationHash: destHash) else { return }
     msg.deliveryAttempts += 1
     msg.awaitingPath = false
@@ -2435,8 +2425,8 @@ public final class LXMRouter: @unchecked Sendable {
     // LXMF 1.2.1 `LXMRouter.py:2996-2997`.
     guard !slowPathHeld(msg, target: nodeHash) else { return }
 
-    // LXMRouter.py:2944—`<=`, as in the opportunistic gate. Past it, the message fails once its
-    // last attempt is due (`:2995-2997`).
+    // LXMRouter.py:2944: `<=`, as in the opportunistic gate. Past it, the message fails once
+    // its last attempt is due (`:2995-2997`).
     guard msg.deliveryAttempts <= attemptLimit(msg) else {
       if attemptDue(msg, destinationHash: nodeHash) { failMessage(msg) }
       return
@@ -2466,7 +2456,7 @@ public final class LXMRouter: @unchecked Sendable {
       return
     }
 
-    // LXMRouter.py:2970-2993—no link, so establish one once an attempt is due.
+    // LXMRouter.py:2970-2993: no link, so establish one once an attempt is due.
     guard attemptDue(msg, destinationHash: nodeHash) else { return }
     msg.deliveryAttempts += 1
     msg.awaitingPath = false
@@ -2539,7 +2529,8 @@ public final class LXMRouter: @unchecked Sendable {
 
     if msg.representation == .resource {
       // Large message: send as Resource. The resource carries the FULL packed bytes
-      // (including the leading destination hash)—matches Python LXMessage.__as_resource().
+      // (including the leading destination hash). Matches Python
+      // LXMessage.__as_resource().
       msg.state = .sending
       let transfer = ResourceTransfer(link: link)
       // `__resource_concluded` marks a completed transfer delivered (`LXMessage.py:604-606`).
@@ -2569,9 +2560,9 @@ public final class LXMRouter: @unchecked Sendable {
       // Python DIRECT delivery sends the FULL packed bytes (destHash included).
       // Mirrors Python LXMessage.__as_packet(): `RNS.Packet(delivery_dest, self.packed)`.
       //
-      // `bugs/014`: returning from a send call means the bytes were handed to an interface,
-      // not that anyone received them. The reference reaches DELIVERED only from the receipt's
-      // delivery callback (`LXMessage.py:486-491`, `__mark_delivered` at `:563-568`).
+      // Returning from a send call means the bytes were handed to an interface, not that anyone
+      // received them. The reference reaches DELIVERED only from the receipt's delivery callback
+      // (`LXMessage.py:486-491`, `__mark_delivered` at `:563-568`).
       msg.state = .sending
       sendPacketOverLink(msg, payload: packed, link: link)
     }
@@ -2639,12 +2630,12 @@ public final class LXMRouter: @unchecked Sendable {
       propagationTransferState = .linkEstablished
       try? link.identify(as: identity)
       // `.requestSent` is set BEFORE the callout, not after as the reference does
-      // (`LXMRouter.py:520`): the response callback can run *inside* `request(...)`—it
-      // does, deterministically, on a synchronous wire—and a state write placed after
+      // (`LXMRouter.py:520`): the response callback can run *inside* `request(...)` (it
+      // does, deterministically, on a synchronous wire), and a state write placed after
       // the callout stomps the `.done` or `.failed` the callback just set. The reference
       // carries the same latent race; its network merely never resolves a request inline.
       propagationTransferState = .requestSent
-      // [nil, nil] = "send everything" (want=nil, have=nil)—use nativeValue:
+      // [nil, nil] = "send everything" (want=nil, have=nil). Use nativeValue:
       // so Python propagation nodes receive a native msgpack array, not bytes.
       _ = try? link.request(
         path: LXMPeer.messageGetPath,
@@ -2695,7 +2686,7 @@ public final class LXMRouter: @unchecked Sendable {
         requestMessagesPathJob()
       }
     }
-    // else: link is establishing—wait for onEstablished callback
+    // else: link is establishing, so wait for onEstablished callback
   }
 
   /// Waits on a background queue for the path a download needs, polling every 0.1 seconds.
@@ -2834,13 +2825,10 @@ public final class LXMRouter: @unchecked Sendable {
   /// Track a running message-get transfer so a UI can render live progress and
   /// the total transfer size while the response resource is still arriving.
   ///
-  /// Only this request carries a progress callback—Python attaches
-  /// `progress_callback=self.message_get_progress` to the message *fetch*
-  /// (LXMRouter.py:1590-1595) and to neither the initial list request nor the
-  /// receipt-confirmation request. Without it `propagationTransferSize` was
-  /// only readable once the whole transfer had already finished, which is
-  /// exactly when a progress display no longer needs it.
-  /// Mirrors Python's `LXMRouter.message_get_progress(request_receipt)`.
+  /// Only this request carries a progress callback. Python attaches
+  /// `progress_callback=self.message_get_progress` to the message fetch (LXMRouter.py:1590-1595),
+  /// and not to the initial list request or the receipt-confirmation request. Mirrors Python's
+  /// `LXMRouter.message_get_progress(request_receipt)`.
   func messageGetProgress(_ progress: Double, receipt: RequestReceipt) {
     propagationTransferState = .receiving
     propagationTransferProgress = progress
@@ -2865,7 +2853,7 @@ public final class LXMRouter: @unchecked Sendable {
     resetState: Bool = false,
     failureState: PropagationTransferState? = nil
   ) {
-    // Python's `propagation_transfer_state <= PR_COMPLETE (0x07)`—every
+    // Python's `propagation_transfer_state <= PR_COMPLETE (0x07)`: every
     // failure code is 0xf0 or above, so this reads as "not a failure".
     if resetState || propagationTransferState != .failed {
       propagationTransferState = failureState ?? .idle
@@ -2876,30 +2864,29 @@ public final class LXMRouter: @unchecked Sendable {
     wantsDownloadOnPathAvailableTo = nil
   }
 
-  /// The sync state machine's answer to its outbound propagation link closing—the outbound
-  /// half of the reference's `clean_links` (`LXMRouter.py:991-1000`), mapped through
-  /// `acknowledgeSyncCompletion` exactly as `acknowledge_sync_completion` (`:1656`) is:
-  /// a completed sync acknowledges to `.idle`; anything still in flight fails (the reference
-  /// distinguishes `PR_LINK_FAILED` from `PR_TRANSFER_FAILED`; this port's enum carries one
-  /// `.failed`); an existing failure state is left in place.
+  /// Maps a closed outbound propagation link onto the sync state machine.
   ///
-  /// One method, called from every closure path—the `onClosed` handlers for immediacy and
-  /// `cleanLinks` as the periodic safety net—so a third dial site cannot appear without it
-  /// (`swift_devel/bugs/020`).
+  /// This is the outbound half of the reference's `clean_links` (`LXMRouter.py:991-1000`), mapped
+  /// through `acknowledgeSyncCompletion` as `acknowledge_sync_completion` (`:1656`) does it. A
+  /// completed sync goes to `.idle`. Anything still in flight fails: the reference has
+  /// `PR_LINK_FAILED` and `PR_TRANSFER_FAILED`, and this port's enum has one `.failed`. An existing
+  /// failure state is left in place.
   ///
-  /// Does nothing unless the *current* link has actually reached a terminal status. That guard
-  /// is what keeps a deliberate cancel a cancel: `cancelPropagationNodeRequests` clears the
-  /// reference before tearing down, exactly as the reference does, so the teardown's own
-  /// `onClosed` finds nothing to map. It equally ignores a stale callback from a link a newer
-  /// sync has already replaced.
+  /// Every closure path calls this method: the `onClosed` handlers at once, and `cleanLinks` as the
+  /// periodic safety net.
+  ///
+  /// Does nothing unless the current link has reached a terminal status. That keeps a deliberate
+  /// cancel a cancel: `cancelPropagationNodeRequests` clears the reference before tearing down, so
+  /// the teardown's `onClosed` finds nothing to map. It also ignores a callback from a link that a
+  /// newer sync has replaced.
   @discardableResult
   func reapClosedOutboundPropagationLink() -> Bool {
     lock.lock()
     guard let link = outboundPropagationLink,
-      // `.stale` is deliberately absent: since ReticulumSwift 1.10.2 a stale link is
-      // held for a grace tick and recovers on any inbound packet, so reaping it here
-      // would tear down a session the stack is still trying to save. A transfer that
-      // really has stopped is caught by `cleanLinks(syncStallTimeout:)` instead.
+      // `.stale` is left out on purpose: ReticulumSwift holds a stale link for a grace tick and
+      // recovers it on any inbound packet, so reaping it here would tear down a session the stack
+      // is still trying to save. `cleanLinks(syncStallTimeout:)` catches a transfer that has really
+      // stopped.
       link.status == .closed || link.status == .failed
     else {
       lock.unlock()
@@ -2975,7 +2962,7 @@ public final class LXMRouter: @unchecked Sendable {
     // Persist the updated delivered-id set once per sync batch (not per id).
     saveLocallyDeliveredTransientIDs()
 
-    // Confirm receipt—propagation node deletes confirmed messages
+    // Confirm receipt: propagation node deletes confirmed messages
     if !haves.isEmpty {
       lock.lock()
       let link = outboundPropagationLink
@@ -2998,9 +2985,8 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Whether a propagation node answered this client request with a refusal it can act on.
   ///
-  /// The two codes a *client* can receive from `/get`: it was not identified, or it is not
-  /// allowed. Decoding goes through `LXMPeerError(msgPack:)` so this path and the peer sync path
-  /// cannot disagree about what a code looks like on the wire again (`bugs/053`).
+  /// A client can receive two codes from `/get`: it wasn't identified, or it isn't allowed. Decode
+  /// through `LXMPeerError(msgPack:)`, as the peer sync path does.
   func isPeerError(_ value: MsgPack.Value) -> Bool {
     switch LXMPeerError(msgPack: value) {
     case .noIdentity, .noAccess: return true
@@ -3013,7 +2999,7 @@ public final class LXMRouter: @unchecked Sendable {
   /// Deliver a fully assembled LXMF resource payload.
   ///
   /// The `data` argument is the
-  /// raw bytes as received from `ResourceTransfer.onPayloadReceived`—for LXMF
+  /// raw bytes as received from `ResourceTransfer.onPayloadReceived`. For LXMF
   /// this is the full packed message (including leading destination hash).
   /// Called by `delivery.onLinkEstablished → link.onResourceConcluded`.
   /// - Parameters:
@@ -3054,19 +3040,13 @@ public final class LXMRouter: @unchecked Sendable {
   /// Mirrors Python `LXMessage.unpack_from_bytes` → `LXMRouter.lxmf_delivery`:
   /// when `RNS.Identity.recall(source_hash)` returns `None`, Python still
   /// builds and **delivers** the message, marking it `signature_validated =
-  /// False`, `unverified_reason = SOURCE_UNKNOWN`—it does **not** hold the
+  /// False`, `unverified_reason = SOURCE_UNKNOWN`. It does **not** hold the
   /// message back waiting for the source's announce.
   ///
-  /// The previous Swift behavior *deferred* delivery until the source announce
-  /// arrived (or a 60 s fallback fired). That diverged from Python and, worse,
-  /// **dropped** the message whenever the source announce did not reach this router
-  /// within the application's receive window—the announce is forwarded on a
-  /// separate backbone thread and can lag the data packet, so opportunistic
-  /// delivery from a not-yet-announced sender became a race (flaky). Delivering
-  /// immediately (unverified) matches Python and removes the race. Re-delivery
-  /// once the announce lands is neither needed nor possible: the transient-ID
-  /// dedup in `finalizeInboundDelivery` would suppress it. See swift_devel
-  /// bug 006.
+  /// Don't wait for the source's announce. It's forwarded on a separate backbone thread and can lag
+  /// the data packet, so waiting would drop messages from senders that haven't announced yet. The
+  /// message isn't delivered again once the announce lands, because the transient-ID check in
+  /// `finalizeInboundDelivery` suppresses it.
   @discardableResult
   private func deliverWithUnknownSource(_ msg: LXMessage, noStampEnforcement: Bool = false) -> Bool
   {
@@ -3109,8 +3089,7 @@ public final class LXMRouter: @unchecked Sendable {
       msg.validateSignature(knownIdentity: srcIdentity)
       finalizeInboundDelivery(msg)
     } else {
-      // Source identity not yet known—deliver immediately as unverified
-      // (matching Python), rather than deferring until the announce arrives.
+      // The source identity is unknown. Deliver at once as unverified, as Python does.
       deliverWithUnknownSource(msg)
     }
   }
@@ -3119,9 +3098,9 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Central inbound-delivery gate, mirroring Python `LXMRouter.lxmf_delivery`.
   ///
-  /// Runs, in order: the hosted-destination check, ticket ingest (so future outbound messages to this source
-  /// can skip proof-of-work), stamp validation + enforcement, ignore-list
-  /// filtering, and duplicate suppression—then fires `onMessageReceived`.
+  /// Runs, in order: the hosted-destination check, ticket ingest (so future outbound messages to
+  /// this source can skip proof-of-work), stamp validation + enforcement, ignore-list
+  /// filtering, and duplicate suppression, then fires `onMessageReceived`.
   /// Every inbound `onMessageReceived?(msg)` call funnels
   /// through here so the policy is applied uniformly regardless of whether the
   /// message arrived opportunistically, over a direct link, or after deferred
@@ -3129,9 +3108,9 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// - Parameters:
   ///   - msg: the message to deliver.
-  ///   - noStampEnforcement: when `true`, an invalid stamp is allowed
-  ///     through even if enforcement is enabled (mirrors Python's
-  ///     `no_stamp_enforcement`—used for messages already validated upstream,
+  ///   - noStampEnforcement: when `true`, an invalid stamp is allowed through
+  ///     even if enforcement is enabled (mirrors Python's
+  ///     `no_stamp_enforcement`, used for messages already validated upstream,
   ///     for example, fetched from a propagation node).
   /// - Returns: `true` if delivered, `false` if dropped.
   @discardableResult
@@ -3210,8 +3189,8 @@ public final class LXMRouter: @unchecked Sendable {
     lock.unlock()
   }
 
-  /// LXMRouter.py:2564-2571 (`fail_message`)—the one place a delivery gives up:
-  /// dequeue, mark failed (a rejection stands), tell the application.
+  /// LXMRouter.py:2564-2571 (`fail_message`): the one place a delivery gives
+  /// up: dequeue, mark failed (a rejection stands), tell the application.
   private func failMessage(_ msg: LXMessage) {
     msg.progress = 0
     removePending(msg)
@@ -3334,8 +3313,8 @@ public final class LXMRouter: @unchecked Sendable {
     self.storagePath = rootPath
     self.messagePath = msgPath
 
-    // Index existing messages in the store. (Setup-time; guarded for consistency—LXMPeer.from
-    // below self-locks via the accessors, so it must NOT run under
+    // Index existing messages in the store. (Setup-time; guarded for consistency:
+    // LXMPeer.from below self-locks via the accessors, so it must NOT run under
     // the lock, hence the per-write locking rather than one wide critical section.)
     lock.lock()
     unsafePropagationEntries.removeAll()
@@ -3405,13 +3384,11 @@ public final class LXMRouter: @unchecked Sendable {
     // any static peer not already restored gets an entry, and one that has never been heard
     // from gets a path request, because a peer that was offline at startup does not announce
     // on its own and the solicited path response is the only way its terms are ever learned.
-    //
-    // Without it `staticPeers` was a set the sync path filtered against and nothing ever put
-    // a peer into—an operator could configure a peering that silently never happened.
     for staticPeer in lock.withLock({ unsafeStaticPeers }) {
-      // `addPeer` returns the existing entry when there is one, which is what supplies
-      // Python's `if not static_peer in self.peers` (`:635`)—a peer restored from disk
-      // keeps its terms and sync history rather than being replaced with a blank one.
+      // `addPeer` returns the existing entry when there is one, which supplies
+      // Python's `if not static_peer in self.peers` (`:635`), so a peer restored from
+      // disk keeps its terms and sync history rather than being replaced with a blank
+      // one.
       let peer = addPeer(destinationHash: staticPeer)
       if peer.lastHeard == 0 { requestPath(staticPeer) }
     }
@@ -3474,11 +3451,10 @@ public final class LXMRouter: @unchecked Sendable {
     }
 
     // Set up the link callbacks to accept uploads from clients/peers.
-    // Mirrors Python's propagation_link_established() callback—which sets BOTH the packet
-    // callback and the resource callbacks (`LXMRouter.py:2189-2193`). The packet half is the
-    // path an ordinary short message takes (`LXMessage.py:439-441` chooses the PACKET
-    // representation whenever the container fits 319 bytes), so leaving it unwired lost the
-    // most common message size while long ones got through (`swift_devel/bugs/021`).
+    // Mirrors Python's propagation_link_established(), which sets both the packet callback and the
+    // resource callbacks (`LXMRouter.py:2189-2193`). Ordinary short messages take the packet path:
+    // `LXMessage.py:439-441` chooses the PACKET representation whenever the container fits 319
+    // bytes.
     propagationDestination?.onLinkEstablished = { [weak self] link in
       guard let self else { return }
       link.onDataReceived = { [weak self] data, inboundLink in
@@ -3539,33 +3515,21 @@ public final class LXMRouter: @unchecked Sendable {
     _ = try? announcePropagationNode()
   }
 
-  /// Process a resource uploaded to the propagation destination (from a client or peer).
-  ///
-  /// Wire format: `msgpack([timestamp, [lxmf_data_with_stamp, ...]])`
-  /// where each element = `destHash + encrypt(payload) + 32-byte-stamp`.
-  ///
-  /// Mirrors Python's `propagation_resource_concluded()`.
-  ///
-  /// `link` is the link the resource concluded on, and is what identifies the sender. Python
-  /// derives the remote's propagation destination from `resource.link.get_remote_identity()`
-  /// (`LXMRouter.py:2348-2352`) and every decision that depends on *who* uploaded—autopeering
-  /// (`:2366-2375`) and stamp throttling (`:2449-2454`)—reads it from there. Pass the link
-  /// whenever one exists.
   /// A single-packet propagated upload on an inbound propagation link.
   ///
   /// Mirrors Python's `propagation_packet` (`LXMRouter.py:2234-2260`): unpack
   /// `msgpack([timestamp, [lxmf_data ‖ stamp]])`, validate every propagation stamp, ingest the
-  /// valid ones, and **prove the packet only when the whole set validated**—the proof is the
+  /// valid ones, and **prove the packet only when the whole set validated**: the proof is the
   /// client's delivery confirmation, and proving a partially discarded upload would tell the
   /// client the node accepted what it dropped. On any invalid stamp the reference answers
   /// `ERROR_INVALID_STAMP` on the link and tears it down (`:2253-2256`).
   ///
-  /// Deliberately narrower than the resource path (`handleInboundPropagationResource`): the
-  /// reference's packet path does no autopeering, no peer crediting and no throttling—every
-  /// counter it touches is the *client* one (`:2248`), because peers move messages through the
-  /// offer/get protocol and never through bare packets. Ingestion converges with the resource
-  /// path at `ingestPropagatedLXM`, so stamp validation, duplicate suppression and the store
-  /// limits apply identically.
+  /// Narrower than the resource path (`handleInboundPropagationResource`) on purpose. The
+  /// reference's packet path does no autopeering, peer crediting or throttling, and the only
+  /// counter it touches is the client one (`:2248`), because peers move messages through the
+  /// offer/get protocol and never through bare packets. Both paths ingest through
+  /// `ingestPropagatedLXM`, so stamp validation, duplicate suppression and the store limits are the
+  /// same.
   func handleInboundPropagationPacket(_ data: Data, on link: Link) {
     guard case .array(let outer) = (try? MsgPack.decode(data)) ?? .nil,
       outer.count >= 2,
@@ -3594,22 +3558,32 @@ public final class LXMRouter: @unchecked Sendable {
     // Against `messages.count`, not `transientList.count`: a non-bytes element is an invalid
     // entry, and folding it out of the denominator would prove an upload the reference rejects.
     if validated.count == messages.count {
-      // Synchronous with the data callback, as `proveInboundData` requires—the proof is
-      // for the packet that just fired it.
+      // Synchronous with the data callback, as `proveInboundData` requires, because the
+      // proof is for the packet that just fired it.
       link.proveInboundData()
     } else {
-      // Python encodes the error code with `msgpack.packb([ERROR_INVALID_STAMP])`; the
-      // code is > 127, so it travels as a msgpack uint (`swift_devel/bugs/053`).
+      // Python encodes the error code with `msgpack.packb([ERROR_INVALID_STAMP])`. The code is
+      // above 127, so it travels as a msgpack uint.
       let reject = MsgPack.encode(.array([.uint(UInt64(LXMPeerError.invalidStamp.rawValue))]))
       _ = try? link.send(reject)
       try? link.teardown()
     }
   }
 
-  /// Takes a propagation-node resource payload received on `link`.
+  /// Processes a resource uploaded to the propagation destination by a client or a peer.
   ///
-  /// `keyPresented` is whether `link` presented a valid peering key, read while the link was
-  /// open; nil reads it now.
+  /// Wire format: `msgpack([timestamp, [lxmf_data_with_stamp, ...]])`, where each element is
+  /// `destHash + encrypt(payload) + 32-byte-stamp`.
+  ///
+  /// Mirrors Python's `propagation_resource_concluded()`.
+  ///
+  /// `link` is the link the resource concluded on, and it identifies the sender. Python derives the
+  /// remote's propagation destination from `resource.link.get_remote_identity()`
+  /// (`LXMRouter.py:2348-2352`), and autopeering (`:2366-2375`) and stamp throttling (`:2449-2454`)
+  /// both read it from there. Pass the link whenever one exists.
+  ///
+  /// `keyPresented` is whether `link` presented a valid peering key, read while the link was open;
+  /// nil reads it now.
   public func handleInboundPropagationResource(
     _ data: Data, on link: Link?, keyPresented presented: Bool? = nil
   ) {
@@ -3623,16 +3597,14 @@ public final class LXMRouter: @unchecked Sendable {
       return nil
     }
 
-    // Derived once, here, rather than at each site that needs it: autopeering, stamp throttling
-    // and the single-packet upload path (`bugs/021`) all ask the same question of the same
-    // link, and N independent derivations is how the `bugs/013` sub-defects came back
-    // (design D1).
+    // Derived once: autopeering, stamp throttling and the single-packet upload path all need the
+    // sender of this link.
     let sender = link.flatMap { remotePropagationHash(of: $0) }
 
     // Peer BEFORE ingesting, as the reference does (`LXMRouter.py:2366-2375` runs above the
-    // validation loop at `:2400+`). The order is load-bearing: `from_peer` can only exclude a
-    // peer that exists by the time its messages are stored, so peering afterwards would offer
-    // the remote its own upload straight back.
+    // validation loop at `:2400+`). The order matters: `from_peer` can only exclude a peer
+    // that exists by the time its messages are stored, so peering afterwards would offer the
+    // remote its own upload straight back.
     if let sender { considerAutopeering(with: sender) }
 
     let linkKey = link.map { ObjectIdentifier($0) }
@@ -3664,13 +3636,11 @@ public final class LXMRouter: @unchecked Sendable {
     lock.unlock()
 
     for entry in validated {
-      // `LXMRouter.py:2434-2436`—a sync from a peer counts against that peer, not against
-      // the client tally.
+      // `LXMRouter.py:2434-2436`: a sync from a peer counts against that peer, not
+      // against the client tally.
       //
-      // The peer credit happens OUTSIDE `lock`. `creditInbound` takes `peerLock`, and taking
-      // it while holding `lock` would be the `lock` → `peerLock` nesting this change forbids
-      // (`swift_devel/bugs/055`); both are non-reentrant `NSLock`s and `LXMPeer` reaches the
-      // router's own accessors from paths that take `peerLock`, so the reverse order exists.
+      // Credit the peer outside `lock`: `creditInbound` takes `peerLock`, and no path may hold
+      // both. They are non-reentrant `NSLock`s.
       if let senderPeer {
         senderPeer.creditInbound(bytes: entry.lxmfData.count)
       } else {
@@ -3693,8 +3663,7 @@ public final class LXMRouter: @unchecked Sendable {
     // A transfer carrying messages whose stamps do not validate costs this node full
     // validation over the whole set, and nothing stops the remote from retrying it at whatever
     // rate it likes. Python throttles the sender and tears the link down
-    // (`LXMRouter.py:2447-2454`); the port could decode `ERROR_THROTTLED` as a client and had
-    // no path that emitted it.
+    // (`LXMRouter.py:2447-2454`).
     let invalidCount = transientList.count - validated.count
     if invalidCount > 0, let sender {
       lock.lock()
@@ -3706,10 +3675,9 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Ingest a propagation payload with no sender attached.
   ///
-  /// **Does not peer and does not throttle**—both need to know who uploaded, and this entry
-  /// point does not. It exists for callers that genuinely have no link (tests driving the store,
-  /// and re-ingest from disk); anything reached from a propagation link must use the variant
-  /// above.
+  /// **Does not peer and does not throttle**: both need to know who uploaded, and this entry
+  /// point does not. It exists for callers that have no link (tests driving the store, and
+  /// re-ingest from disk); anything reached from a propagation link must use the variant above.
   public func handleInboundPropagationResource(_ data: Data) {
     handleInboundPropagationResource(data, on: nil)
   }
@@ -3799,7 +3767,7 @@ public final class LXMRouter: @unchecked Sendable {
     let filename = "\(hexID)_\(received)_\(stampValue)"
     let filePath = mp + "/" + filename
 
-    // Write lxmfData + stamp to disk—OUTSIDE the lock (blocking I/O).
+    // Write lxmfData + stamp to disk, OUTSIDE the lock (blocking I/O).
     var fileBytes = lxmfData
     fileBytes.append(stamp)
     guard (try? fileBytes.write(to: URL(fileURLWithPath: filePath))) != nil else { return nil }
@@ -3821,10 +3789,10 @@ public final class LXMRouter: @unchecked Sendable {
       msgSize: fileBytes.count,
       handledPeers: [],
       // Empty, as the reference constructs it (`LXMRouter.py:2518`, and `:586-587` on load
-      // from disk). Populating it with every peer here made the store the *first* writer of
-      // the unhandled set and left the distribution queue's origin exclusion
-      // (`:2484`, `if peer != from_peer`) with nothing to exclude—the peer that uploaded a
-      // message was already recorded as needing it before the queue was ever consulted.
+      // from disk). Populating it with every peer here would make the store the *first*
+      // writer of the unhandled set and leave the distribution queue's origin exclusion
+      // (`:2484`, `if peer != from_peer`) with nothing to exclude: the peer that uploaded a
+      // message would already be recorded as needing it before the queue is consulted.
       // `flushPeerDistributionQueue` is now the single writer.
       unhandledPeers: [],
       stampValue: stampValue
@@ -3851,7 +3819,7 @@ public final class LXMRouter: @unchecked Sendable {
     try? FileManager.default.removeItem(atPath: entry.filePath)
   }
 
-  /// Clean the message store: purge entries older than ``messageExpiry``, then, over the storage
+  /// Clean the message store: purge entries older than `messageExpiry`, then, over the storage
   /// limit, remove the heaviest entries by ``getWeight(transientID:)`` first.
   ///
   /// Mirrors Python's `LXMRouter.clean_message_store()` (`LXMRouter.py:1152-1222`).
@@ -3883,7 +3851,7 @@ public final class LXMRouter: @unchecked Sendable {
 
   // MARK: - Synchronized propagationEntries accessors (used by LXMPeer)
   //
-  // LXMPeer must NOT touch `propagationEntries` directly—the in-place value
+  // LXMPeer must NOT touch `propagationEntries` directly, because the in-place value
   // mutations (handledPeers/unhandledPeers) and reads run on link-callback / sync
   // threads concurrently with the router's own PN handlers. These accessors serialize
   // every such access under the router `lock`. Each is a leaf operation (no callout),
@@ -3955,15 +3923,11 @@ public final class LXMRouter: @unchecked Sendable {
     return true
   }
 
-  // MARK: - Seeding, for tests (`swift_devel/bugs/055`)
+  // MARK: - Seeding, for tests
   //
-  // A test builds a message store through these, never by assigning into `propagationEntries`.
-  // Such an assignment is an unsynchronized write that races the job loop, and it shows the next
-  // contributor that reaching into the router's state is normal.
-  //
-  // These are `internal`, not `public`—a test can reach them through `@testable import`, an
-  // application cannot reach them at all. Each takes `lock` exactly like the production path it
-  // stands in for, so a seeded store is built the same way a received one is.
+  // A test builds a message store through these, never by assigning into `propagationEntries`,
+  // which would race the job loop. Each takes `lock` like the production path it stands in for.
+  // They are `internal`, so an application can't reach them.
 
   /// Insert or remove a message-store entry.
   ///
@@ -3972,18 +3936,6 @@ public final class LXMRouter: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     unsafePropagationEntries[transientID] = entry
-  }
-
-  /// Insert or remove a peer-table entry.
-  ///
-  /// Passing `nil` removes it.
-  ///
-  /// Prefer `addPeer(destinationHash:)` where the test does not need a pre-built peer object—it
-  /// is the production path and applies the peering conditions this bypasses.
-  func seedPeer(_ destinationHash: Data, _ peer: LXMPeer?) {
-    lock.lock()
-    defer { lock.unlock() }
-    unsafePeers[destinationHash] = peer
   }
 
   /// Mark a sender as having a stamp batch under validation.
@@ -4061,11 +4013,9 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Declare the propagation destinations this node is always peered with.
   ///
-  /// The operator's configuration, not discovered state—Python takes it as a constructor
-  /// argument (`LXMRouter.py:211-219`). It is the one entry in the lock-guarded set that a
-  /// consumer legitimately writes, so unlike the rest it keeps a write path; what it loses is
-  /// the *unsynchronized* one. The router reads it under `lock` on every use (`:2689`, `:2962`,
-  /// `:3094`), so a bare `staticPeers = […]` from an application thread raced those reads.
+  /// This is the operator's configuration, not discovered state: Python takes it as a constructor
+  /// argument (`LXMRouter.py:211-219`). The router reads it under `lock` on every use (`:2689`,
+  /// `:2962`, `:3094`), so set it through this method.
   public func setStaticPeers(_ hashes: Set<Data>) {
     lock.lock()
     defer { lock.unlock() }
@@ -4081,10 +4031,8 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Set the maximum number of peers this node holds.
   ///
-  /// Configuration, like `staticPeers`—but the router reads it under `lock` on both of its use
-  /// sites (the peering admission check and the rotation bound), so a consumer assigning to it
-  /// raced those reads. Found by the `bugs/055` audit, which noticed it had been exempted from
-  /// the guard as "configuration the owner never locks" when the owner does lock it.
+  /// The router reads it under `lock` in the peering admission check and in the rotation bound, so
+  /// set it through this method.
   public func setMaxPeers(_ count: Int) {
     lock.lock()
     defer { lock.unlock() }
@@ -4102,18 +4050,17 @@ public final class LXMRouter: @unchecked Sendable {
 
   // MARK: - Outbound sync seam
 
-  /// Build the context an outbound sync to `peer` needs—the **only** place the outbound path
-  /// touches the outside world (`swift_devel/bugs/054`).
+  /// Builds the context an outbound sync to `peer` needs.
   ///
-  /// It lives here, beside the peer accessors, because it is the one method that has to read
-  /// `private let transport` and `identity` on the peer's behalf. `LXMPeer` gets a value with no
-  /// router in it, so nothing on the outbound path can reach back for a dependency that was not
-  /// declared on `PeerSyncContext`.
+  /// It's the only place the outbound path touches the outside world.
   ///
-  /// Returns `nil`—and the caller postpones—when the router has no identity, when the peer's
-  /// identity cannot be recalled from the transport, or when its propagation destination cannot
-  /// be built. Python logs the same three conditions and returns (`LXMPeer.py:392-393`,
-  /// `:248-256`).
+  /// It's a router method because it reads the private `transport` and `identity` on the peer's
+  /// behalf. `LXMPeer` gets a value with no router in it, so the outbound path can use only what
+  /// `PeerSyncContext` declares.
+  ///
+  /// Returns `nil`, and the caller postpones, when the router has no identity, when the transport
+  /// can't recall the peer's identity, or when the peer's propagation destination can't be built.
+  /// Python logs the same three conditions and returns (`LXMPeer.py:392-393`, `:248-256`).
   func makePeerSyncContext(for peer: LXMPeer) -> PeerSyncContext? {
     lock.lock()
     let routerIdentity = identity
@@ -4121,7 +4068,7 @@ public final class LXMRouter: @unchecked Sendable {
     guard let routerIdentity else { return nil }
 
     // Always from the peer's own destination hash. `Identity.recall(destinationHash:)` is the
-    // wrong call here—it routes through `Reticulum.shared`, and LXMF is constructed with an
+    // wrong call here. It routes through `Reticulum.shared`, and LXMF is constructed with an
     // explicit transport.
     guard let peerIdentity = transport.recall(identity: peer.destinationHash) else {
       return nil
@@ -4161,7 +4108,7 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Mirrors Python's `LXMRouter.peer()` (`LXMRouter.py:2004-2047`). This is the **only** way a
   /// peer is created: the reference applies its limits here rather than at the call sites that
-  /// peer, so no caller can peer some other way and skip them (design D2).
+  /// peer, so no caller can peer some other way and skip them.
   ///
   /// An existing peer is updated only when `timestamp` is newer than its current peering
   /// timebase (`:2013`), so a replayed or reordered announce cannot reset a peer's negotiated
@@ -4183,7 +4130,7 @@ public final class LXMRouter: @unchecked Sendable {
 
     // The ceiling is about what the remote *demands*, so it is checked before anything else
     // and applies to an existing peering too: a peer that raises its cost past what this node
-    // pays has the peering broken, not merely a new one declined (`LXMRouter.py:2005-2010`).
+    // pays has the peering broken, not only a new one declined (`LXMRouter.py:2005-2010`).
     guard peeringCost <= maxPeeringCost else {
       if existing != nil { unpeer(destinationHash: destinationHash, timestamp: timestamp) }
       return
@@ -4203,8 +4150,8 @@ public final class LXMRouter: @unchecked Sendable {
       return
     }
 
-    // The bound applies to admitting a *new* peer only—an existing peer's negotiated limits
-    // are still updated above, or a full node stops tracking what its peers accept.
+    // The bound applies to admitting a *new* peer only. An existing peer's negotiated
+    // limits are still updated above, or a full node stops tracking what its peers accept.
     guard !tableIsFull else { return }
 
     let peer = addPeer(destinationHash: destinationHash)
@@ -4216,7 +4163,7 @@ public final class LXMRouter: @unchecked Sendable {
   }
 
   /// The field assignments Python makes identically in both branches of `peer()`
-  /// (`:2014-2029` and `:2035-2046`)—shared so the two cannot drift apart.
+  /// (`:2014-2029` and `:2035-2046`), shared so the two cannot drift apart.
   private func apply(
     announcedTimestamp: TimeInterval,
     transferLimit: Double?,
@@ -4227,8 +4174,8 @@ public final class LXMRouter: @unchecked Sendable {
     metadata: [String: String]?,
     to peer: LXMPeer
   ) {
-    // One `peerLock` acquisition for the whole set, inside the peer. `lock` is NOT held here
-    //—one lock order, `lock` then `peerLock`, never the reverse (`swift_devel/bugs/055`).
+    // The peer takes `peerLock` once for the whole set. Don't hold `lock` here: no path may hold
+    // both.
     peer.adoptAnnouncedTerms(
       announcedTimestamp: announcedTimestamp,
       transferLimit: transferLimit,
@@ -4276,33 +4223,32 @@ public final class LXMRouter: @unchecked Sendable {
       metadata: announce.metadata)
   }
 
-  /// Everything a propagation-node announce means to this router.
+  /// Handles a propagation node's announce.
   ///
-  /// `swift_devel/bugs/046`. The single seam behind both registered announce handlers—the
-  /// public `LXMFPropagationAnnounceHandler` a consumer may register itself, and the private
-  /// `PropagationNodeAnnounceHandler` that `init` always registers. They are two registrations of
-  /// one decision; giving each its own copy is how a fix reaches one and not the other.
+  /// Two registered handlers call this: the public `LXMFPropagationAnnounceHandler`, which a
+  /// consumer may register, and the private `PropagationNodeAnnounceHandler`, which `init` always
+  /// registers.
   ///
-  /// Mirrors `LXMF/Handlers.py:41-99` whole: the outbound-PN trigger, then peering.
+  /// Mirrors `LXMF/Handlers.py:41-99`: the outbound-PN trigger, then peering.
   ///
-  /// This is the **proactive** half of autopeering, and the half that starts the relationship.
-  /// `considerAutopeering(with:)` is the reactive half, on the incoming-sync path—it can only
-  /// fire for a remote that has already synced to this router, which no remote does until someone peers.
+  /// This is the proactive half of autopeering, and it starts the relationship.
+  /// `considerAutopeering(with:)` is the reactive half, on the incoming-sync path. It runs only for
+  /// a remote that has already synced to this router, which no remote does until someone peers.
   func handlePropagationNodeAnnounce(
     destinationHash: Data,
     appData: Data?,
     isPathResponse: Bool
   ) {
-    // `Handlers.py:44-54`—the configured outbound PN is back; retry propagated messages now
-    // rather than at the next delivery attempt.
+    // `Handlers.py:44-54`: the configured outbound PN is back; retry propagated messages
+    // now rather than at the next delivery attempt.
     if outboundPropagationNode == destinationHash,
       propagationNodeAnnounceDataIsValid(appData)
     {
       triggerPropagatedOutbound()
     }
 
-    // `Handlers.py:56`—the rest is a propagation node's business only. A client has no peer
-    // table to put anything in.
+    // `Handlers.py:56`: the rest is a propagation node's business only. A client has no
+    // peer table to put anything in.
     guard isPropagationNode else { return }
     guard let announce = PropagationNodeAnnounce(appData: appData) else { return }
 
@@ -4310,8 +4256,7 @@ public final class LXMRouter: @unchecked Sendable {
     let isStatic = unsafeStaticPeers.contains(destinationHash)
     let existingPeer = unsafePeers[destinationHash]
     lock.unlock()
-    // `lastHeard` became a `peerLock`-taking accessor in `swift_devel/bugs/055`, so it is read
-    // after `lock` is released—reading it inside would nest `lock` → `peerLock`.
+    // `lastHeard` takes `peerLock`, so read it after `lock` is released.
     let lastHeard = existingPeer?.lastHeard
 
     func adoptTerms() {
@@ -4329,7 +4274,7 @@ public final class LXMRouter: @unchecked Sendable {
     if isStatic {
       // `Handlers.py:68-78`. A static peering is the operator's decision, so it does not
       // consult `autopeer` or the depth limit. It accepts a path response only when the peer
-      // has never been heard from—which is how a peer that was offline at startup is
+      // has never been heard from, which is how a peer that was offline at startup is
       // learned at all, since a solicited path response is the only announce it produces.
       guard !isPathResponse || (lastHeard ?? 0) == 0 else { return }
       adoptTerms()
@@ -4342,17 +4287,17 @@ public final class LXMRouter: @unchecked Sendable {
     guard autopeer, !isPathResponse else { return }
 
     guard announce.isPropagationNode else {
-      // `:98-99`—it says it has stopped propagating. Take it at its word rather than
-      // waiting for MAX_UNREACHABLE failed syncs to cull it.
+      // `:98-99`: it says it has stopped propagating. Take it at its word rather
+      // than waiting for MAX_UNREACHABLE failed syncs to cull it.
       unpeer(destinationHash: destinationHash, timestamp: announce.timebase)
       return
     }
 
-    // `:83`. An unknown hop count is out of range, not zero hops—Python gets that from
+    // `:83`. An unknown hop count is out of range, not zero hops. Python gets that from
     // `hops_to` answering `PATHFINDER_M`; `hopsTo` answers nil, so it is a decision here.
     guard let hops = transport.hopsTo(destinationHash), Int(hops) <= autopeerMaxdepth else {
-      // `:93-96`—an existing peer that has moved out of range is dropped, so the depth
-      // limit bounds which peers are *held* and not merely which are acquired.
+      // `:93-96`: an existing peer that has moved out of range is dropped, so the
+      // depth limit bounds which peers are *held*, not only which are acquired.
       unpeer(destinationHash: destinationHash, timestamp: announce.timebase)
       return
     }
@@ -4379,11 +4324,11 @@ public final class LXMRouter: @unchecked Sendable {
       syncStrategy: syncStrategy)
     unsafePeers[destinationHash] = peer
     lock.unlock()
-    // Deliberately NOT seeded with the existing store. Python's `peer()` constructs the peer,
-    // sets its advertised terms, and stops (`LXMRouter.py:2032-2045`); `unhandled_messages` is
-    // derived from the store's per-entry peer lists (`LXMPeer.py:583-588`), so a peer created
-    // now appears in none of them and starts empty. Back-filling made a node's first act after
-    // autopeering be to offer the new peer its entire store—including, because autopeering
+    // NOT seeded with the existing store. Python's `peer()` constructs the peer, sets its
+    // advertised terms, and stops (`LXMRouter.py:2032-2045`); `unhandled_messages` is derived
+    // from the store's per-entry peer lists (`LXMPeer.py:583-588`), so a peer created now
+    // appears in none of them and starts empty. Back-filling made a node's first act after
+    // autopeering be to offer the new peer its entire store, including, because autopeering
     // happens after ingest, the messages that peer had just uploaded.
     //
     // Restore is the opposite case and does seed: `LXMPeer.from(bytes:router:)` re-adds the
@@ -4395,10 +4340,8 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// One entry of the periodic job schedule.
   ///
-  /// The schedule is data rather than a chain of `if processingCount % … == 0` blocks so that
-  /// "which routines run, and how often" is a value a test can compare against the reference
-  /// (`LXMRouter.py:880-911`)—a missing routine is then a failing assertion rather than an
-  /// absence nobody can see, which is how `swift_devel/bugs/019` survived.
+  /// The schedule is data so that a test can compare which routines run, and how often, against the
+  /// reference (`LXMRouter.py:880-911`).
   public struct Job: Sendable {
     /// The routine's name, matching the Swift method it dispatches.
     public let name: String
@@ -4413,12 +4356,11 @@ public final class LXMRouter: @unchecked Sendable {
     /// Recorded rather than left out of the schedule: an omitted routine is indistinguishable
     /// from one nobody noticed.
     public let pendingReason: String?
-    /// Non-nil when the routine is **not** in the reference's `jobs()` and this port runs it
-    /// anyway, saying why.
+    /// The reason this port runs a routine that the reference's `jobs()` doesn't, or nil for one
+    /// the reference runs.
     ///
-    /// The schedule is compared against `LXMRouter.py:880-911` by test, so an addition has to
-    /// declare itself. A divergence with a recorded reason is a decision; one without is a
-    /// mistake nobody has noticed yet.
+    /// A test compares the schedule against `LXMRouter.py:880-911`, so every addition must give a
+    /// reason.
     public let additionReason: String?
     let run: @Sendable (LXMRouter) -> Void
 
@@ -4504,13 +4446,12 @@ public final class LXMRouter: @unchecked Sendable {
   /// `public final`, so there is no subclass to spy with.
   @discardableResult
   public func jobs() -> [String] {
-    // The tick counter is shared: `startJobLoop` dispatches this onto a queue, and a tick that
-    // outruns its interval leaves two GCD workers inside `jobs()` on the same router. The
-    // increment and the read must be one atomic step or two ticks can be handed the same
-    // number—which silently skips a scheduled routine, since dispatch is `tick % interval`.
+    // The tick counter is shared. `startJobLoop` dispatches this onto a queue, so a tick that
+    // outruns its interval leaves two workers inside `jobs()`. Increment and read in one step, or
+    // two ticks get the same number and a scheduled routine is skipped, since dispatch is `tick %
+    // interval`.
     //
-    // Leaf operation, no callout: the lock is released before any `job.run(self)`, every one
-    // of which takes it (`swift_devel/bugs/055`).
+    // Release the lock before any `job.run(self)`, because every job takes it.
     lock.lock()
     processingCount &+= 1
     let tick = processingCount
@@ -4532,18 +4473,17 @@ public final class LXMRouter: @unchecked Sendable {
   /// held open indefinitely pins a slot in the link table of **every relay along its path**, not
   /// just locally, and keepalive traffic keeps flowing over it.
   ///
-  /// The reference's `clean_links` also maps outbound-propagation link closure onto the sync
-  /// state machine (`:991-1000`); that mapping is `reapClosedOutboundPropagationLink()`,
-  /// called here on the reference's schedule and from the link's own `onClosed` for immediacy
-  /// (`swift_devel/bugs/020`).
+  /// The reference's `clean_links` also maps outbound-propagation link closure onto the sync state
+  /// machine (`:991-1000`). `reapClosedOutboundPropagationLink()` does that mapping. It's called
+  /// here on the reference's schedule, and from the link's own `onClosed`.
   /// - Parameters:
   ///   - peerSyncMaxInactivity: how long an outbound peer-sync link may go quiet before
   ///     it is torn down. An argument only so a test can reap without waiting out the real
   ///     budget; production always takes the default.
   ///   - syncStallTimeout: how long a client sync may sit with no state transition and no
-  ///     progress before it is failed and its link torn down. Port-only (design D5): the
-  ///     reference has nothing for a live-but-stuck transfer—its watchdog only catches links
-  ///     that die—and a caller waiting on a terminal state would wait forever.
+  ///     progress before it is failed and its link torn down. Port-only: the reference's
+  ///     watchdog only catches links that die, so a caller waiting on a terminal state for a
+  ///     stuck transfer would wait forever.
   public func cleanLinks(
     peerSyncMaxInactivity: TimeInterval =
       LXMRouter.propagationLinkMaxInactivity,
@@ -4578,15 +4518,14 @@ public final class LXMRouter: @unchecked Sendable {
       try? link.teardown()
     }
 
-    // A peer's own outbound sync link is in neither collection above—`directLinks` is for
-    // delivery and `activePropagationLinks` is for links *other* nodes opened to this router—so
-    // before this nothing collected it. Python leaves these to the RNS watchdog
-    // (`LXMRouter.py:991-1000`, the wider mapping that `bugs/020` tracks).
+    // A peer's own outbound sync link is in neither collection above. `directLinks` is for
+    // delivery, and `activePropagationLinks` is for links that other nodes opened to this router.
+    // Python leaves these to the RNS watchdog (`LXMRouter.py:991-1000`).
     //
-    // It matters because `syncPeers` selects only `state == .idle`: a peer stalled mid-sync is
-    // out of the rotation permanently. Four stalls reach here—a `.linkReady` peer whose
-    // offer had nothing left in it, a `.responseReceived` peer that was denied or throttled,
-    // and a `.requestSent` peer whose send failed.
+    // `syncPeers` selects only peers in `.idle`, so a peer stalled in mid-sync would leave the
+    // rotation for good. Three stalls reach here: a `.linkReady` peer whose offer had nothing left
+    // in it, a `.responseReceived` peer that was denied or throttled, and a `.requestSent` peer
+    // whose send failed.
     for peer in peerList { peer.reapStalledSyncLink(maxInactivity: peerSyncMaxInactivity) }
 
     // The outbound half of the reference's `clean_links` (`LXMRouter.py:991-1000`): a closed
@@ -4595,9 +4534,9 @@ public final class LXMRouter: @unchecked Sendable {
     // callback was lost or replaced.
     reapClosedOutboundPropagationLink()
 
-    // Port-only stall bound (design D5): a sync on a *live* link that has stopped moving—no
-    // closure fires and no response comes. Activity is any state transition or
-    // progress update; see `propagationTransferLastActivity`.
+    // Port-only stall bound: a sync on a *live* link that has stopped moving,
+    // so no closure fires and no response comes. Activity is any state
+    // transition or progress update; see `propagationTransferLastActivity`.
     switch propagationTransferState {
     case .pathRequested, .linkEstablishing, .linkEstablished, .requestSent, .receiving:
       if Date().timeIntervalSince1970 - propagationTransferLastActivity > syncStallTimeout {
@@ -4647,7 +4586,7 @@ public final class LXMRouter: @unchecked Sendable {
   /// Mirrors Python's `LXMRouter.rotate_peers()` (`LXMRouter.py:2060-2130`), kept as one routine
   /// in the reference's order because its steps depend on each other: the postponement depends on
   /// the untested count, the pool basis on the fully synced set, and the drop pool on
-  /// `prioritiseRotatingUnreachablePeers` (design D4).
+  /// `prioritiseRotatingUnreachablePeers`.
   public func rotatePeers() {
     lock.lock()
     let all = Array(unsafePeers.values)
@@ -4666,8 +4605,8 @@ public final class LXMRouter: @unchecked Sendable {
     guard requiredDrops > 0, all.count - requiredDrops > 1 else { return }
 
     // A peer that has never been synced with has no record to be judged on. While enough of
-    // them are outstanding, the whole pass is postponed rather than judging them (`:2067-2075`)
-    //—otherwise rotation drops whichever peer was added most recently.
+    // them are outstanding, the whole pass is postponed rather than judging them (`:2067-2075`);
+    // otherwise rotation drops whichever peer was added most recently.
     let untested = all.filter { $0.lastSyncAttempt == 0 }
     guard untested.count < headroom else { return }
 
@@ -4681,8 +4620,8 @@ public final class LXMRouter: @unchecked Sendable {
     var unresponsive: [LXMPeer] = []
     for peer in basis where !staticHashes.contains(peer.destinationHash) && peer.state == .idle {
       if peer.alive {
-        // Offered nothing, so there is no acceptance rate to judge—not a candidate,
-        // rather than a candidate scoring zero (`:2095-2098`).
+        // Offered nothing, so there is no acceptance rate to judge, not a
+        // candidate, rather than a candidate scoring zero (`:2095-2098`).
         if peer.offered != 0 { waiting.append(peer) }
       } else {
         unresponsive.append(peer)
@@ -4711,9 +4650,9 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Break peering with a node.
   ///
-  /// Mirrors Python's `LXMRouter.unpeer()` (`LXMRouter.py:2049-2057`)—the removal path used by
-  /// rotation (`:2122`), by the peering-cost ceiling (`:2008`) and by the remote control verb
-  /// `peer_unpeer_request` (`:864`).
+  /// Mirrors Python's `LXMRouter.unpeer()` (`LXMRouter.py:2049-2057`): the removal path used
+  /// by rotation (`:2122`), by the peering-cost ceiling (`:2008`) and by the remote control
+  /// verb `peer_unpeer_request` (`:864`).
   ///
   /// `timestamp` defaults to now, which is what makes a locally decided unpeer (rotation, the
   /// ceiling) always take effect. An unpeer carrying a timebase *older* than the peer's is
@@ -4739,7 +4678,7 @@ public final class LXMRouter: @unchecked Sendable {
     defer { lock.unlock() }
     guard let peer = unsafePeers.removeValue(forKey: destinationHash) else { return }
     // Clean up that peer's references from all propagation entries (in-place value
-    // mutation, no callout—safe to hold the lock). Snapshot the keys first to
+    // mutation, no callout: safe to hold the lock). Snapshot the keys first to
     // avoid mutating-during-iteration of the dictionary.
     for tid in Array(unsafePropagationEntries.keys) {
       unsafePropagationEntries[tid]?.handledPeers.removeAll { $0 == peer.destinationHash }
@@ -4761,7 +4700,8 @@ public final class LXMRouter: @unchecked Sendable {
     unsafePeerDistributionQueue.append((transientID, fromPeer))
   }
 
-  /// Flush the peer distribution queue—mark new messages as unhandled for all peers.
+  /// Flush the peer distribution queue: mark new messages as unhandled for all
+  /// peers.
   ///
   /// Python: `LXMRouter.flush_peer_distribution_queue()`.
   public func flushPeerDistributionQueue() {
@@ -4794,7 +4734,7 @@ public final class LXMRouter: @unchecked Sendable {
   }
 
   /// `syncPeers()` with the selection source supplied, so a test can assert which peers the pool
-  /// can reach without pinning production to a fixed choice (design D5).
+  /// can reach without pinning production to a fixed choice.
   public func syncPeers<G: RandomNumberGenerator>(using generator: inout G) {
     guard isPropagationNode else { return }
     lock.lock()
@@ -4810,7 +4750,7 @@ public final class LXMRouter: @unchecked Sendable {
     for peer in all {
       // A peer not heard from for MAX_UNREACHABLE has gone away; without this it is
       // attempted on every pass for the life of the process. A static peer is the operator's
-      // declared upstream and is exempt—a node behind a constrained link may legitimately
+      // declared upstream and is exempt. A node behind a constrained link may legitimately
       // be silent this long (`LXMRouter.py:2138-2140`).
       if now > peer.lastHeard + LXMPeer.maxUnreachable {
         if !staticHashes.contains(peer.destinationHash) {
@@ -4830,7 +4770,7 @@ public final class LXMRouter: @unchecked Sendable {
     }
 
     // The pool: the fastest peers by measured throughput, widened with up to as many again
-    // whose speed is not yet known (`:2148-2166`). The mix is deliberate—it lets a node
+    // whose speed is not yet known (`:2148-2166`). The mix is deliberate. It lets a node
     // converge on its good peers without starving peers it has never tried.
     var pool: [LXMPeer] = []
     if !waiting.isEmpty {
@@ -4840,8 +4780,8 @@ public final class LXMRouter: @unchecked Sendable {
         .prefix(min(LXMRouter.fastestNRandomPool, waiting.count))
       pool.append(contentsOf: fastest)
 
-      // A peer whose rate is still 0 can land in `fastest` as well—when every waiting peer
-      // is unmeasured, they all do—and so appears in the pool twice, weighting the draw
+      // A peer whose rate is still 0 can land in `fastest` as well (when every waiting peer
+      // is unmeasured, they all do) and so appears in the pool twice, weighting the draw
       // toward it. The reference does exactly this (`:2151-2166` extends the same list), and
       // it is left alone: de-duplicating would change the selection distribution away from
       // the reference's for no stated reason.
@@ -4872,7 +4812,7 @@ public final class LXMRouter: @unchecked Sendable {
   ///     they are not interchangeable: the peering key is computed over the remote's *identity*
   ///     hash (`LXMRouter.py:2298`), while the throttle is keyed by its *propagation destination*
   ///     hash (`:2269-2270`). A pre-narrowed identity hash would leave the second one
-  ///     underivable (design D1), so the method takes the link.
+  ///     underivable, so the method takes the link.
   /// - Returns: Response value:
   ///   - `LXMPeerError.noIdentity` if not identified
   ///   - `LXMPeerError.throttled` if the remote is inside a throttle window
@@ -4889,10 +4829,11 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// The offer handler with its two hashes supplied separately.
   ///
-  /// Internal, and the only production caller is the entry point above—a `propagationHash` of
-  /// `nil` **cannot be throttled**, so nothing reachable from a link may use this directly. It
-  /// exists for tests of the wanted-IDs logic, which have no link and no interest in one; giving
-  /// the concurrency test a real link would put link machinery inside a race test.
+  /// Internal, and the only production caller is the entry point above, because a
+  /// `propagationHash` of `nil` **cannot be throttled**, so nothing reachable from a link may
+  /// use this directly. It exists for tests of the wanted-IDs logic, which have no link and no
+  /// interest in one; giving the concurrency test a real link would put link machinery inside a
+  /// race test.
   func handleOfferRequest(
     data: MsgPack.Value,
     remoteIdentityHash: Data?,
@@ -4951,10 +4892,9 @@ public final class LXMRouter: @unchecked Sendable {
 
     // Validate peering key if a peering cost is set.
     if peeringCost > 0 {
-      // Without an identity there is no receiver half, and `?? Data()`—what this used to
-      // do—validates the sender's key against 16 bytes of material instead of 32. That
-      // does not fail; it accepts a *different* proof of work than the one the peer was
-      // asked for. A router with no identity cannot peer at all, so say so.
+      // Without an identity there is no receiver half. Substituting empty data would validate the
+      // sender's key against 16 bytes of material instead of 32, and accept a different proof of
+      // work than the one the peer was asked for.
       guard let myHash = identity?.hash else {
         return .int(Int64(LXMPeerError.noAccess.rawValue))
       }
@@ -5049,8 +4989,8 @@ public final class LXMRouter: @unchecked Sendable {
       return .array(sorted.map { .bytes($0.0) })
     }
 
-    // Process "have" list—client already has these, delete from store.
-    // Snapshot the tids to purge under the lock; removeFromMessageStore self-locks
+    // Process "have" list: client already has these, delete from store. Snapshot
+    // the tids to purge under the lock; removeFromMessageStore self-locks
     // + unlinks the file OUTSIDE the lock.
     if let have = haveList {
       lock.lock()
@@ -5059,7 +4999,8 @@ public final class LXMRouter: @unchecked Sendable {
       for tid in toPurge { removeFromMessageStore(transientID: tid) }
     }
 
-    // Process "want" list—snapshot the file paths under the lock, read files OUTSIDE.
+    // Process "want" list: snapshot the file paths under the lock, read files
+    // OUTSIDE.
     var responseMessages: [MsgPack.Value] = []
     let perMsgOverhead = 16
     var cumulative = 24
@@ -5109,9 +5050,9 @@ public final class LXMRouter: @unchecked Sendable {
   ///   - lxmfData: Raw LXMF bytes (without appended stamp).
   ///   - stampValue: Pre-validated stamp value.
   ///   - stamp: The 32-byte proof-of-work stamp.
-  ///   - fromPeer: the peer this arrived from on a sync, or nil for a client upload. It is
-  ///     excluded from the fan-out and the message is recorded as handled for it—Python does
-  ///     both (`LXMRouter.py:2444-2445`, `:2484`), because a peer that just sent this router a message
+  ///   - fromPeer: the peer this arrived from on a sync, or nil for a client upload. It is excluded
+  ///     from the fan-out and the message is recorded as handled for it. Python does both
+  ///     (`LXMRouter.py:2444-2445`, `:2484`), because a peer that just sent this router a message
   ///     demonstrably has it.
   /// - Returns: The stored entry, or `nil` when the message was a duplicate or was for one of
   ///   this router's own delivery destinations, which is delivered here instead.
@@ -5205,7 +5146,7 @@ public final class LXMRouter: @unchecked Sendable {
   // Mirrors Python LXMRouter, which persists these across restarts under
   // storagepath. The Swift structures differ (for example, a Set rather than a
   // timestamped dict), so the on-disk encoding is Swift-native msgpack rather
-  // than byte-compatible with Python's files—the goal is restart durability,
+  // than byte-compatible with Python's files. The goal is restart durability,
   // and these files are always local to a single node. All writes are atomic.
 
   /// Load all persisted client state.
@@ -5249,10 +5190,8 @@ public final class LXMRouter: @unchecked Sendable {
         loaded[id] = v.asDouble ?? Date().timeIntervalSince1970
       }
     case .array(let items):
-      // Legacy format written by earlier versions of this port: a bare
-      // array with no timestamps. Stamp them as of now rather than
-      // discarding the file, which would re-deliver every message the
-      // node had already seen.
+      // A bare array has no timestamps. Stamp its entries as of now: discarding the file would
+      // deliver every message the node has seen a second time.
       let now = Date().timeIntervalSince1970
       for item in items { if case .bytes(let b) = item { loaded[b] = now } }
     default:
@@ -5341,7 +5280,7 @@ public final class LXMRouter: @unchecked Sendable {
       if case .array(let entry) = v, entry.count == 2, let time = entry[0].asDouble {
         loaded[key] = (time, entry[1].asDouble)
       } else if let cost = v.asDouble {
-        loaded[key] = (now, cost)  // a bare cost, as releases before this one wrote
+        loaded[key] = (now, cost)  // a bare cost has no timestamp
       }
     }
     lock.lock()
@@ -5451,16 +5390,15 @@ public final class LXMRouter: @unchecked Sendable {
     return unsafePropagationEntries[transientID]?.stampValue ?? 0
   }
 
-  /// Ordering weight of a stored message—offers go out ascending.
+  /// Ordering weight of a stored message: offers go out ascending.
   ///
   /// Port of `LXMRouter.get_weight` (`LXMRouter.py:1056-1067`):
   /// `priorityWeight * ageWeight * size`, where `ageWeight` is the message's age in four-day
   /// units floored at 1, and a prioritised destination scores 0.1 so its messages sort first.
   ///
-  /// This used to return `received`, which sorts oldest-first and ignores both size and
-  /// priority. It matters because the per-sync limit spends a fixed budget in this order: with
-  /// the wrong one, a large old message crowds out several small ones and a prioritised
-  /// destination gets no priority at all.
+  /// The per-sync limit spends a fixed budget in this order, so size and priority matter: ordered
+  /// by age alone, a large old message crowds out several small ones and a prioritized destination
+  /// gets no priority.
   public func getWeight(transientID: Data) -> Double {
     lock.lock()
     defer { lock.unlock() }
@@ -5501,14 +5439,14 @@ public final class LXMRouter: @unchecked Sendable {
 /// Listens for propagation-node announces: triggers outbound processing when the configured
 /// outbound PN announces, and peers when the router is itself a propagation node.
 ///
-/// Mirrors Python `Handlers.LXMFPropagationAnnounceHandler`. Both behaviours live in
+/// Mirrors Python `Handlers.LXMFPropagationAnnounceHandler`. Both behaviors live in
 /// `LXMRouter.handlePropagationNodeAnnounce`, which the public handler in `Handlers.swift` also
-/// calls—see `swift_devel/bugs/046` for what having two copies of it cost.
+/// calls.
 private final class PropagationNodeAnnounceHandler: AnnounceHandler {
   let aspectFilter: String? = appName + ".propagation"
   /// Whether path responses reach this handler, as in `Handlers.py:38`.
   ///
-  /// The peering branch needs to *see* path responses to distinguish them—a
+  /// The peering branch needs to *see* path responses to distinguish them: a
   /// static peer takes its terms from one, and autopeering must refuse one.
   let receivePathResponses: Bool = true
   weak var router: LXMRouter?

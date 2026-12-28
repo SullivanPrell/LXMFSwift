@@ -21,6 +21,9 @@ jobs:
         run: make build
       - name: Test
         run: swift test
+      # A broken link in the wiki fails this step.
+      - name: Build the wiki
+        run: make docs
 
   style:
     name: Style (format, licenses, prose)

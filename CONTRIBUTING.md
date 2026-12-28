@@ -11,8 +11,8 @@ round-trip with the reference implementation (<https://github.com/markqvist/LXMF
 - Cite the reference. LXMFSwift is a translation of the Python implementation, not
   a clean-room one. When a change ports Python behavior, its doc comment names the
   Python file and function it translates.
-- If a tool generated part of a change, say so in the pull request and add a `Co-Authored-By` trailer. The pull request's author
-  answers for all of it.
+- If a tool generated part of a change, say so in the pull request and add a
+  `Co-Authored-By` trailer. The pull request's author answers for all of it.
 
 ## Setup
 
@@ -44,10 +44,10 @@ RETICULUM_LOCAL_DEPS=1 swift test
 - `LXMessage` is a `final class`; all stored properties live in the class body
   (not in `extension` blocks).
 - Byte fields use `Data`; string convenience via `contentAsString` / `titleAsString`.
-- `LXMRouter` guards state with an `NSLock`; do not hold the lock when invoking
+- `LXMRouter` guards state with an `NSLock`; don't hold the lock when invoking
   callbacks.
 - File / type naming mirrors the Python snake_case → Swift camelCase convention.
-- Tests are XCTest, not swift-testing.
+- New tests can use XCTest or Swift Testing. Match the file you add to.
 - Style: [Google Swift Style Guide](https://google.github.io/swift/).
 
 ## Style checks

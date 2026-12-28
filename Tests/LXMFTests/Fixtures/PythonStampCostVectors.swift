@@ -14,8 +14,7 @@ import Foundation
 ///
 /// `scripts/capture-stamp-cost-vectors.py` calls the reference's own `RNS.Stamps` and `LXStamper`
 /// functions, `LXMF.py` readers and router methods, with the network denied. Captured from LXMF
-/// 1.3.0 on RNS 1.6.0 on 2026-11-14; `nodeCostReads` recaptured from LXMF 1.3.2 on RNS 1.6.2 on
-/// 2026-12-04, which left every other vector unchanged.
+/// 1.3.0 on RNS 1.6.0, except `nodeCostReads`, which is from LXMF 1.3.2 on RNS 1.6.2.
 enum PythonStampCostVectors {
 
   /// The material every stamp in `stamps` is over: `bytes(range(32))`.

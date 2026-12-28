@@ -1,7 +1,9 @@
-# Using LXMFSwift
+# Usage
 
-LXMFSwift gives you LXMF messaging on top of a running ReticulumSwift stack. This
-guide covers the pieces beyond the [README](../README.md) quick start.
+Send and receive messages, use propagation nodes, and control spam.
+
+The [README](https://github.com/SullivanPrell/LXMFSwift#get-started) has a complete
+first example. This guide covers the rest.
 
 ## The router
 
@@ -12,14 +14,14 @@ guide covers the pieces beyond the [README](../README.md) quick start.
 let router = LXMRouter(transport: stack.transport)
 let address = try router.register(identity: identity, transport: stack.transport,
                                   displayName: "Alice")
-router.onMessageReceived = { message in /* inbound */ }
+router.onMessageReceived = { message in print(message.contentAsString ?? "") }
 ```
 
 To advertise that you're reachable, announce your delivery destination so peers
 can find a path and your display name / stamp cost:
 
 ```swift
-router.announce(destinationHash: address.hash)
+try router.announce(destinationHash: address.hash)
 ```
 
 ## Delivery methods
@@ -32,7 +34,8 @@ router.announce(destinationHash: address.hash)
 | `.direct` | Establish a Reticulum `Link` to the recipient and deliver reliably (supports larger payloads and attachments). |
 | `.propagated` | Hand the message to a propagation node for store-and-forward; the recipient picks it up later. Requires an outbound propagation node. |
 
-Leave `desiredMethod` unset to let the router choose based on reachability.
+A message with no `desiredMethod` goes direct. An opportunistic message that's too
+large for one packet also goes direct.
 
 ## Propagation nodes
 
@@ -40,12 +43,13 @@ To deliver while the recipient is offline, point the router at a propagation nod
 and send with `.propagated`. To fetch messages parked for you:
 
 ```swift
-router.requestMessagesFromPropagationNode(identity)   // sync from your propagation node
+router.setOutboundPropagationNode(nodeHash)
+router.requestMessagesFromPropagationNode(identity: identity)
 ```
 
-LXMFSwift can also act as a propagation node. Enable propagation on the router so
-it peers with other nodes and serves the offer/get sync protocol. See
-`LXMPeer` and the propagation APIs on `LXMRouter`.
+LXMFSwift can also act as a propagation node. Call
+``LXMRouter/enablePropagation(storagePath:)`` so the router peers with other nodes
+and serves stored messages.
 
 ## Stamps and tickets
 
@@ -54,9 +58,14 @@ inbound stamp cost; senders must spend that cost (CPU work) unless they hold a
 ticket, a token the recipient issued that lets a sender skip the PoW.
 
 ```swift
-router.setInboundStampCost(8)              // require senders to spend cost 8
-let ticket = router.generateTicket(forDestination: peerHash)  // issue a ticket
-router.rememberTicket(ticket, forDestination: peerHash)        // store one you received
+// Ask senders to this address to spend a cost of 8.
+router.setInboundStampCost(destinationHash: address.hash, stampCost: 8)
+
+// Issue a ticket to a peer.
+let issued = router.generateTicket(destinationHash: peerHash)
+
+// Store a ticket a peer issued to you.
+router.rememberTicket(destinationHash: peerHash, expiry: expiry, ticket: ticket)
 ```
 
 `send` returns before the stamp exists. The router generates it on a background thread, then
@@ -72,8 +81,9 @@ A message store or inbox survives across launches by serializing each `LXMessage
 packed container and restoring it:
 
 ```swift
-let url = try message.writeToDirectory(messageStoreURL)
-let restored = try LXMessage.unpackFromFile(url)
+if let url = try message.writeToDirectory(messageStoreURL) {
+    let restored = try LXMessage.unpackFromFile(FileHandle(forReadingFrom: url))
+}
 ```
 
 ## Fields and rich content
@@ -88,4 +98,4 @@ attachments, audio (Codec2 / Opus modes), images, renderer hints
 LXMFSwift's messages are byte-compatible with Python LXMF, so they
 interoperate with Sideband, NomadNet, and any LXMF node. For testing against a
 Python node, see ReticulumSwift's
-[INTEROP guide](https://github.com/SullivanPrell/ReticulumSwift/blob/main/docs/INTEROP.md).
+[interoperability guide](https://github.com/SullivanPrell/ReticulumSwift/blob/main/Sources/ReticulumSwift/ReticulumSwift.docc/Interoperability.md).

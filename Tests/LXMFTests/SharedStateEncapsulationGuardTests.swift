@@ -12,15 +12,9 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/055`, step 7—the rule, enforced, over both owners.
+/// Enforces how `LXMRouter` and `LXMPeer` expose lock-guarded state.
 ///
-/// The router already documented this discipline in prose: a comment explains that peers must not
-/// touch the message store directly, and names the four accessors they must use instead. The
-/// discipline was breached anyway, on the very property the comment is about, and stayed breached
-/// for the life of the propagation node. Prose is not enforcement.
-///
-/// One rule over two files, deliberately. A check that knew only about `LXMRouter` would be a fact
-/// about one file rather than a rule, and `LXMPeer` carried nineteen instances of the same defect.
+/// The rule covers both owners, because each one's state is read from the other's callback threads.
 final class SharedStateEncapsulationGuardTests: XCTestCase {
 
   private typealias Owner = (label: String, file: String, lock: String, names: [String])
@@ -64,10 +58,10 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
       }
       return nil
     }
-    return nil  // not declared as `public var` at all—private storage, or a `func`
+    return nil  // not declared as `public var` at all: private storage, or a `func`
   }
 
-  // MARK: - 7.1
+  // MARK: - Setters
 
   func testNoLockGuardedPropertyIsPubliclySettable() throws {
     for o in owners {
@@ -101,8 +95,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
   /// The guard must be seen to fail.
   ///
   /// This runs its own logic against a synthetic source rather
-  /// than mutating the real one, so the demonstration is part of the suite instead of a note
-  /// somebody has to trust.
+  /// than mutating the real one, so the demonstration is part of the suite.
   func testTheGuardActuallyFiresOnAPubliclySettableProperty() {
     let stored = [
       "final class Thing {",
@@ -146,16 +139,15 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
     XCTAssertNil(publiclySettable(privateOnly, property: "peers"))
   }
 
-  // MARK: - 7.2—the inventory and the source must agree in both directions
+  // MARK: - the inventory and the source must agree in both directions
 
-  /// Properties that are `public var` on an owner and deliberately **not** guarded by the owner's
-  /// lock.
+  /// Properties that are `public var` on an owner and **not** guarded by the owner's lock.
   ///
   /// Most settings keep their value in `@Locked` storage of their own.
   ///
   /// Without this, a lock-guarded property that nobody adds to the inventory is invisible to
-  /// 7.1: the guard only looks at names it is given. Every `public var` therefore has to be
-  /// either inventoried or exempt, with the reason stated here.
+  /// the guard, which only looks at names it is given. Every `public var` therefore has to be either
+  /// inventoried or exempt, with the reason stated here.
   private static let exemptions: [String: [String: String]] = [
     "LXMRouter.swift": [
       "onMessageReceived": "callback slot; set once at wiring time",
@@ -208,10 +200,9 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
         let name = String(l[m].split(separator: " ").last!)
         if inventoried.contains(name) || exempt.contains(name) { continue }
         // A read-only computed property is already the shape the rule asks for. It is not
-        // exempt from scrutiny—it can still read guarded storage without the lock, which
-        // is what `name` did—but that is
-        // `testEveryComputedAccessorThatReadsGuardedStorageTakesTheLock`'s question, not
-        // this one.
+        // exempt from scrutiny (it can still read guarded storage without the lock), but
+        // that is `testEveryComputedAccessorThatReadsGuardedStorageTakesTheLock`'s
+        // question, not this one.
         if publiclySettable(lines, property: name) == nil && l.contains("{") { continue }
         unclassified.append("\(o.file):\(i + 1): \(name)")
       }
@@ -225,24 +216,21 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
         \(unclassified.joined(separator: "\n"))
 
         Decide which. If \(o.label) ever touches it under `\(o.lock)` it belongs in \
-        the inventory and 7.1 will require it to be encapsulated; if it is \
+        the inventory, which requires it to be encapsulated; if it is \
         configuration the owner never locks, add it to `exemptions` with the \
-        reason. Leaving it unclassified is how the twelfth instance of this \
-        defect gets in — 7.1 only checks names it is given.
+        reason. The setter check only covers names it is given.
         """)
     }
   }
 
   /// A public accessor that reads lock-guarded storage must take the lock.
   ///
-  /// This is the defect wearing the fix's clothes, and it is not hypothetical: encapsulating
-  /// `metadata` left `LXMPeer.name` reading `unsafeMetadata` with no lock—a read-only computed
-  /// property, so 7.1 had nothing to say about it, while the router writes that field from the
-  /// announce-callback thread. Converting a property is not finished until everything that reads
-  /// its new storage has been re-examined.
+  /// Encapsulating a stored property isn't enough: a computed property such as `LXMPeer.name` can
+  /// still read the storage without the lock, while the router writes it from the announce-callback
+  /// thread.
   ///
-  /// An accessor that reaches guarded state *indirectly*—by calling a method that locks—is
-  /// fine and is recognized by delegating rather than naming `_x`.
+  /// An accessor that reaches guarded state indirectly, by calling a method that locks, is fine.
+  /// It's recognized by delegating instead of naming the storage.
   func testEveryComputedAccessorThatReadsGuardedStorageTakesTheLock() throws {
     for o in owners {
       let lines = try SharedStateInventory.sourceLines(o.file)
@@ -279,7 +267,7 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
               of: #"(?<![\w])\#(SharedStateInventory.store($0))\b"#, options: .regularExpression)
               != nil
         }
-        // Reading its own `unsafeName` counts too—that is the whole point of the accessor.
+        // Reading its own `unsafeName` counts too.
         let readsOwn =
           text.range(
             of: #"(?<![\w])\#(SharedStateInventory.store(String(name)))\b"#,
@@ -310,20 +298,12 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
   /// Every access to an `unsafe`-prefixed backing store must hold the owner's lock, or be on a
   /// construction path where the object is not yet reachable from another thread.
   ///
-  /// This is the broadest of the guards and the one that found the most. Hand-running it during
-  /// task 8 turned up four real defects that everything else had passed over, because none of
-  /// them is a *setter* and none is a computed *property*:
+  /// This is the broadest of the guards. It covers accesses that are neither setters nor computed
+  /// properties, such as `toBytes()` and `sync()` reading several fields, and a local variable that
+  /// shadows a backing store.
   ///
-  /// - `toBytes()` read nine fields outside the lock, four of them under a comment asserting
-  ///   they had no runtime writer.
-  /// - `sync()` read the three announced-term fields outside the lock, under the same
-  ///   now-false comment.
-  /// - a local named `offered` had been renamed to `unsafeOffered` by the conversion and was
-  ///   shadowing the property—behaviour unchanged, but one deletion away from silently
-  ///   binding to the wrong thing.
-  ///
-  /// `isUnderLock` is brace-depth aware, so it is not fooled by same-line `lock(); x; unlock()`
-  /// or by an `unlock()` inside a branch that returns.
+  /// `isUnderLock` tracks brace depth, so a same-line `lock(); x; unlock()` or an `unlock()` inside
+  /// a branch that returns doesn't mislead it.
   func testEveryBackingStoreAccessIsUnderTheLockOrOnAConstructionPath() throws {
     // Members that run before the object is reachable from any other thread. `enablePropagation`
     // is the router's setup: it loads persisted peers and stats before the job loop starts.
@@ -406,15 +386,13 @@ final class SharedStateEncapsulationGuardTests: XCTestCase {
 
   /// The three names that exist on both an owner and something else.
   ///
-  /// `swift_devel/bugs/055` step 6 asked for a sweep proving no direct assignment to shared
-  /// state survives in the test suite. A textual sweep cannot answer that: 21 assignments remain
-  /// and every one is to a *different type* that shares a name—`router.peeringCost` is the
-  /// router's configuration, `msg.state` is an `LXMessage`. The real proof is that the package
-  /// compiles: every inventoried property is get-only, so an assignment to one is a build error.
+  /// Three names exist both on `LXMPeer`, where they are lock-guarded, and on another type, where
+  /// they aren't: `router.peeringCost` is the router's configuration, and `msg.state` belongs to an
+  /// `LXMessage`. The tests assign to the second kind, and the compiler rejects an assignment to
+  /// the first, because every inventoried property is get-only.
   ///
-  /// What this pins is the premise that makes those 21 safe—that each colliding name is
-  /// inventoried on `LXMPeer` and exempt on `LXMRouter`. If one of the router's scalars ever
-  /// becomes lock-guarded, this fails and the 21 sites need revisiting.
+  /// This pins that split. If one of the router's scalars becomes lock-guarded, this fails and
+  /// those assignments need another look.
   func testTheCollidingNamesAreGuardedOnThePeerAndExemptOnTheRouter() {
     let colliding = ["propagationStampCost", "propagationStampCostFlexibility", "peeringCost"]
     let peerNames = Set(SharedStateInventory.peer.map(\.name))

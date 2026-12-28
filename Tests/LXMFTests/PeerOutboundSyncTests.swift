@@ -13,11 +13,10 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/054`—a propagation node pushes its store to its peers.
+/// A propagation node pushes its store to its peers.
 ///
-/// Every assertion here is about **B's message store**, not A's state machine. The defect these
-/// replace was a machine that set `state = .linkEstablishing` and stopped; asserting A's state
-/// cannot distinguish that from a working sync.
+/// Every assertion here is about B's message store, not A's state machine, because A can change
+/// state without sending anything.
 final class PeerOutboundSyncTests: XCTestCase {
 
   private var tempDir: String!
@@ -37,7 +36,7 @@ final class PeerOutboundSyncTests: XCTestCase {
 
   // MARK: - The harness itself
 
-  /// Not a test of the port—a test that the fixture below it means anything.
+  /// Checks the fixture, not the router.
   ///
   /// If A never peers
   /// with B, every sync assertion in this file passes or fails for reasons unrelated to sync.
@@ -58,9 +57,9 @@ final class PeerOutboundSyncTests: XCTestCase {
       "and B's identity, or no peering material can be computed")
   }
 
-  // MARK: - The peering key (design STEP 4)
+  // MARK: - The peering key
 
-  /// T4—the defect stated directly: `peeringKey` had **no writer anywhere in `Sources/`**.
+  /// A sync generates the peering key when none exists.
   func testSyncGeneratesThePeeringKeyWhenItIsMissing() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 2)
     let peer = try net.announceBToA()
@@ -81,7 +80,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(try XCTUnwrap(peer.peeringKeyValue), 2)
   }
 
-  /// T3—the generated key is checked by the **real inbound validator**, not by the generator's
+  /// The generated key is checked by the **real inbound validator**, not by the generator's
   /// own idea of validity.
   ///
   /// Both halves live in this package; only a receiver can refute a key.
@@ -110,7 +109,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// T5—a peering cost of 0 is permanently unsatisfiable, not "free".
+  /// A peering cost of 0 is permanently unsatisfiable, not "free".
   ///
   /// Python's `if not
   /// self.peering_cost: return False` (`LXMPeer.py:228`) is a falsy test, and 0 is falsy.
@@ -133,7 +132,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(peer.state, .idle)
   }
 
-  /// T6—a peer that raises its cost invalidates the key held for it.
+  /// A peer that raises its cost invalidates the key held for it.
   func testARaisedPeeringCostDiscardsAndRegeneratesTheKey() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 2)
     let peer = try net.announceBToA()
@@ -160,7 +159,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       "a key worth more must be different bytes")
   }
 
-  /// T20—one generation, not one per caller.
+  /// One generation, not one per caller.
   ///
   /// Python starts an unbounded daemon thread per
   /// postponed pass (`LXMPeer.py:285-286`), all serialising on a lock through a multi-second
@@ -191,8 +190,8 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// The reference's own path—a postponing `sync()` is what starts generation—must go
-  /// through the same gate, so a job loop firing every 24 seconds cannot pile up proofs of work.
+  /// The reference's own path (a postponing `sync()` is what starts generation) must go through
+  /// the same gate, so a job loop firing every 24 seconds cannot pile up proofs of work.
   func testRepeatedSyncPassesDoNotPileUpGenerations() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -209,11 +208,7 @@ final class PeerOutboundSyncTests: XCTestCase {
 
   // MARK: - The sync itself (design STEPS 5-8)
 
-  /// T1—**the defect test.
-  ///
-  /// ** A message stored on A reaches B's store.
-  ///
-  /// Everything else in this file is a detail of how; this is the thing that did not happen.
+  /// A message stored on A reaches B's store.
   func testSyncDeliversAStoredMessageToThePeerNode() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -241,11 +236,11 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(peer.state, .idle, "and the peer must be ready for the next pass")
   }
 
-  /// T0—**the ordering invariant.
+  /// A sync commits its state before every callout.
   ///
-  /// ** Over this synchronous wire the whole machine runs inside
-  /// `Link.initiate`; a state write after any callout stomps a later transition, and `syncPeers`
-  /// only ever selects `.idle`, so the peer is then ineligible forever.
+  /// Over this synchronous wire the whole machine runs inside `Link.initiate`. A state write after
+  /// a callout overwrites a later transition, and `syncPeers` selects only `.idle` peers, so the
+  /// peer would never sync again.
   func testTheSyncCommitsItsStateBeforeEveryCallout() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -276,7 +271,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       }, "the peer was left wedged after the first sync — one message, then silence forever")
   }
 
-  /// T7—without identifying, B answers `ERROR_NO_IDENTITY` and nothing transfers.
+  /// Without identifying, B answers `ERROR_NO_IDENTITY` and nothing transfers.
   func testTheSyncLinkIdentifiesToThePeerNode() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -300,7 +295,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// T18—a peer with no path gets a path request, and **does not** burn sync backoff for it.
+  /// A peer with no path gets a path request, and **does not** burn sync backoff for it.
   ///
   /// Python charges the peer only after `PATH_REQUEST_GRACE` has passed with the request
   /// unanswered (`LXMPeer.py:295-303`).
@@ -331,7 +326,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(peer.nextSyncAttempt, 0)
   }
 
-  /// T18b—once the grace passes with no answer, the unanswered request *is* a failed sync.
+  /// Once the grace passes with no answer, the unanswered request *is* a failed sync.
   ///
   /// `LXMPeer.py:299-303`. Python sleeps the grace and re-checks inline; this port re-checks
   /// on the following sync attempt, so the test ages the outstanding request instead.
@@ -371,7 +366,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertFalse(peer.alive, "and the peer is no longer counted as reachable")
   }
 
-  /// T18c—a peer's path request goes through the router's debounce.
+  /// A peer's path request goes through the router's debounce.
   ///
   /// LXMF 1.2.0 sends it with `self.router.request_path` (`LXMPeer.py:297`), which suppresses a
   /// repeat inside the router's window (`LXMRouter.py:1773-1786`).
@@ -395,9 +390,9 @@ final class PeerOutboundSyncTests: XCTestCase {
       "the router sent a request for this peer inside its window (LXMRouter.py:1776-1778)")
   }
 
-  // MARK: - The offer (design STEP 6)
+  // MARK: - The offer
 
-  /// T2—the offer payload is `[peeringKeyStamp, [transientID…]]`, in that order.
+  /// The offer payload is `[peeringKeyStamp, [transientID…]]`, in that order.
   func testTheOfferCarriesThePeeringKeyThenTheTransientIDs() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -409,7 +404,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, value, _, _, _ in
       captured.wrappedValue = value
-      return .bool(false)  // "I have everything"—ends the sync cleanly
+      return .bool(false)  // "I have everything": ends the sync cleanly
     }
 
     let tid = try net.storeMessage(in: net.routerA, size: 400)
@@ -431,8 +426,8 @@ final class PeerOutboundSyncTests: XCTestCase {
       "element 1 is the transient-ID list")
   }
 
-  /// The offer order is Python's weight, not receive time. `get_weight` is
-  /// `priority * age * size` (`LXMRouter.py:1056-1067`); this port returned `received`.
+  /// The offer order is Python's weight, `priority * age * size` (`LXMRouter.py:1056-1067`), not
+  /// receive time.
   func testTheOfferIsOrderedByWeightNotReceiveTime() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -471,9 +466,9 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  // MARK: - Offer responses (design STEP 7)
+  // MARK: - Offer responses
 
-  /// T9—`ERROR_THROTTLED` postpones by `PN_STAMP_THROTTLE`.
+  /// `ERROR_THROTTLED` postpones by `PN_STAMP_THROTTLE`.
   func testAThrottledResponsePostponesTheNextSync() throws {
     let peer = try syncAgainst(response: .uint(UInt64(LXMPeerError.throttled.rawValue)))
 
@@ -487,7 +482,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// T10—`ERROR_NO_ACCESS` breaks the peering.
+  /// `ERROR_NO_ACCESS` breaks the peering.
   func testANoAccessResponseBreaksThePeering() throws {
     let peer = try syncAgainst(response: .uint(UInt64(LXMPeerError.noAccess.rawValue)))
 
@@ -499,11 +494,11 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// T11—`ERROR_INVALID_KEY` must **not** be read as "the peer wants nothing".
+  /// `ERROR_INVALID_KEY` must **not** be read as "the peer wants nothing".
   ///
   /// Python has no branch for it: the int falls into `for tid in response` and raises, landing
-  /// in the except at `:482-490`. Doing nothing is not an option here—the `default` arm this
-  /// replaces marked every offered message handled, which loses them silently.
+  /// in the except at `:482-490`. A `default` arm that marked every offered message handled
+  /// would lose them silently.
   func testAnInvalidKeyResponseKeepsTheMessagesUnhandled() throws {
     let peer = try syncAgainst(response: .uint(UInt64(LXMPeerError.invalidKey.rawValue)))
 
@@ -520,7 +515,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(peer.offered, 0, "nothing was accepted, so nothing was offered")
   }
 
-  /// T8—`ERROR_NO_IDENTITY` re-identifies and sends the **same** offer again.
+  /// `ERROR_NO_IDENTITY` re-identifies and sends the **same** offer again.
   func testANoIdentityResponseReIdentifiesAndResendsTheOffer() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -554,11 +549,11 @@ final class PeerOutboundSyncTests: XCTestCase {
 
   /// A peer that answers `ERROR_NO_IDENTITY` to *everything* must not be retried forever.
   ///
-  /// Python re-identifies unconditionally and would loop against such a peer; it merely looks
+  /// Python re-identifies unconditionally and would loop against such a peer; it looks
   /// bounded there because CPython cannot deliver a response from inside `link.request`, so
-  /// each retry starts a fresh stack. Over a synchronous transport—a loopback interface, or
-  /// two routers in one process—the same code recurses until the stack overflows, which is
-  /// a crash rather than a slow loop.
+  /// each retry starts a fresh stack. Over a synchronous transport (a loopback interface, or
+  /// two routers in one process) the same code recurses until the stack overflows, which is a
+  /// crash rather than a slow loop.
   func testAPeerThatAlwaysRefusesIdentificationIsGivenUpOn() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -587,7 +582,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(peer.state, .idle, "and the peer must be released, not left mid-sync")
   }
 
-  /// T12—the peer receives only what it lacks, and everything it already had is marked handled.
+  /// The peer receives only what it lacks, and everything it already had is marked handled.
   func testThePeerReceivesOnlyTheMessagesItLacks() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -624,12 +619,12 @@ final class PeerOutboundSyncTests: XCTestCase {
     }
   }
 
-  // MARK: - The resource (design STEP 8)
+  // MARK: - The resource
 
-  /// T13—the resource carries `[timestamp, [fileBytes…]]` with the on-disk bytes **verbatim**,
+  /// The resource carries `[timestamp, [fileBytes…]]` with the on-disk bytes **verbatim**,
   /// propagation stamp included.
   ///
-  /// The client `/get` path deliberately strips it; this one must not.
+  /// The client `/get` path strips it; this one must not.
   func testTheResourcePayloadIsATimestampAndVerbatimFileBytes() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -637,9 +632,9 @@ final class PeerOutboundSyncTests: XCTestCase {
     let tid = try net.storeMessage(in: net.routerA, size: 400)
     let onDisk = try net.storedBytes(in: net.routerA, transientID: tid)
 
-    // Chained onto B's real handler, not substituted for it: that handler is what sets
+    // Chained onto B's real handler, not substituted for it: that handler sets
     // `resourceStrategy = .acceptApp`, and a replacement that omits it makes B refuse the
-    // resource—the test would then fail for a reason that has nothing to do with the payload.
+    // resource, and the test would fail for a reason unrelated to the payload.
     let captured = Locked<Data?>(wrappedValue: nil)
     let realHandler = net.routerB.propagationDestination?.onLinkEstablished
     net.routerB.propagationDestination?.onLinkEstablished = { link in
@@ -673,7 +668,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(Data(body).suffix(32), onDisk.suffix(32))
   }
 
-  /// T14—`txBytes` counts the **uncompressed** size, and a transfer rate is recorded.
+  /// `txBytes` counts the **uncompressed** size, and a transfer rate is recorded.
   func testByteAccountingUsesTheUncompressedSize() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -735,7 +730,7 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertEqual(peer.state, .linkEstablishing)
   }
 
-  /// T17—a persistent-strategy peer chains the next batch itself rather than waiting for the
+  /// A persistent-strategy peer chains the next batch itself rather than waiting for the
   /// next scheduled pass.
   func testThePersistentStrategyChainsTheNextBatch() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
@@ -763,9 +758,9 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  // MARK: - Termination (design STEP 9)
+  // MARK: - Termination
 
-  /// T15—the remote tearing the link down returns the peer to idle.
+  /// The remote tearing the link down returns the peer to idle.
   func testARemoteTeardownReturnsThePeerToIdle() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -778,7 +773,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, link, _ in
       responderLink.wrappedValue = link
-      return nil  // no response—the sync is left hanging
+      return nil  // no response: the sync is left hanging
     }
 
     net.routerA.syncPeers()
@@ -797,20 +792,20 @@ final class PeerOutboundSyncTests: XCTestCase {
     XCTAssertNil(peer.linkForTesting)
   }
 
-  // MARK: - Reaping a stalled sync link (design STEP 11)
+  // MARK: - Reaping a stalled sync link
 
-  /// A peer's own sync link is in neither `directLinks` nor `activePropagationLinks`, so before
-  /// this nothing collected it.
+  /// A peer's own sync link is in neither `directLinks` nor `activePropagationLinks`.
   ///
-  /// Python leaves these to the RNS watchdog; without an equivalent a
-  /// stalled peer never returns to `.idle` and `syncPeers` never selects it again.
+  /// Python leaves these to the RNS watchdog. Here `cleanLinks` must reap them: a stalled peer
+  /// never returns to `.idle`, and `syncPeers` never selects it again.
   func testCleanLinksReapsAStalledOutboundSyncLink() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
     XCTAssertTrue(peer.generatePeeringKey())
     _ = try net.storeMessage(in: net.routerA, size: 400)
 
-    // Accept the link, never answer—the peer is stuck in `.requestSent` with a live link.
+    // Accept the link, never answer: the peer is stuck in `.requestSent` with a live
+    // link.
     net.routerB.propagationDestination?.registerNativeRequestHandler(
       path: LXMPeer.offerRequestPath, allow: .all
     ) { _, _, _, _, _ in nil }
@@ -823,7 +818,7 @@ final class PeerOutboundSyncTests: XCTestCase {
 
     // Reap with a zero inactivity budget rather than waiting out the real 180 s: the budget
     // is the router's constant in production and an argument here, so the test exercises the
-    // real reap path rather than a shortcut through it.
+    // real reap path.
     net.routerA.cleanLinks(peerSyncMaxInactivity: 0)
 
     XCTAssertEqual(
@@ -858,9 +853,9 @@ final class PeerOutboundSyncTests: XCTestCase {
       "a reaper that tears down every sync link it sees would break every sync")
   }
 
-  // MARK: - Persistence (design STEP 10)
+  // MARK: - Persistence
 
-  /// T19—the peering key survives a restart, so a node does not redo the proof of work for
+  /// The peering key survives a restart, so a node does not redo the proof of work for
   /// every peer each time it starts.
   ///
   /// At the default cost of 18 that is minutes per peer.
@@ -887,10 +882,9 @@ final class PeerOutboundSyncTests: XCTestCase {
       "and the value with it, or `peeringKeyReady` cannot judge the restored key")
   }
 
-  /// Python writes the key as a two-element list, and reads back whatever is there.
+  /// Python writes the key as a two-element list.
   ///
-  /// A shape
-  /// this port invented would load as nothing on a Python node reading the same file.
+  /// A Python node reading the same file would load any other shape as nothing.
   func testThePeeringKeyIsPersistedInThePythonShape() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
@@ -925,32 +919,25 @@ final class PeerOutboundSyncTests: XCTestCase {
   }
 
   /// `propagation_sync_limit` falls back to `propagation_transfer_limit` when absent
-  /// (`LXMPeer.py:76-79`).
-  ///
-  /// The announce path already applies this; the restore path did not, so
-  /// a peer reloaded from disk had no per-sync budget at all.
+  /// (`LXMPeer.py:76-79`), on a peer restored from disk too.
   func testAMissingSyncLimitFallsBackToTheTransferLimit() throws {
     net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 4)
     let peer = try net.announceBToA()
-    // `.some(nil)` is "clear it", not `nil`—a bare `nil` against a doubly optional parameter
-    // binds to the outer `.none`, which means "leave unchanged". That is the whole reason the
-    // parameter is doubly optional; see `seedAnnouncedTerms`.
+    // `.some(nil)` is "clear it", not `nil`: a bare `nil` against a doubly optional parameter
+    // binds to the outer `.none`, which means "leave unchanged". That is why the parameter is
+    // doubly optional; see `seedAnnouncedTerms`.
     peer.seedAnnouncedTerms(propagationTransferLimit: 64, propagationSyncLimit: .some(nil))
 
     let restored = try XCTUnwrap(LXMPeer.from(bytes: peer.toBytes(), router: net.routerA))
     XCTAssertEqual(restored.propagationSyncLimit, 64)
   }
 
-  // MARK: - The surface (design STEP 12)
+  // MARK: - The surface
 
-  /// T21—a structural guard, not a behavioural one.
+  /// The outbound machine exposes only its entry points.
   ///
-  /// Every defect this change closes had the same shape: a public method with no production
-  /// caller, kept green by tests that assigned the state they then asserted. Access control is
-  /// what makes that impossible to reintroduce—a test physically cannot reach the phases, so a
-  /// dead one accumulates no coverage and shows up in review as an unreferenced `private` method.
-  ///
-  /// This test fails the moment a new non-private symbol appears on the outbound path.
+  /// Its phases are private, so no test can call one directly or assign the state it then asserts.
+  /// This fails when a new non-private symbol appears on the outbound path.
   func testTheOutboundSyncMachineExposesOnlyItsEntryPoints() throws {
     let source = try String(contentsOfFile: Self.lxmPeerSourcePath, encoding: .utf8)
     guard let syncRegion = source.range(of: "// MARK: - Peering key generation") else {
@@ -994,8 +981,7 @@ final class PeerOutboundSyncTests: XCTestCase {
       """)
   }
 
-  /// The path an offer takes to the wire has exactly one of each call, so there is nowhere to
-  /// add "the real one" beside a stub.
+  /// The path an offer takes to the wire has exactly one dial and one send.
   func testTheOutboundPathDialsAndSendsInExactlyOnePlace() throws {
     let source = try String(contentsOfFile: Self.lxmPeerSourcePath, encoding: .utf8)
 

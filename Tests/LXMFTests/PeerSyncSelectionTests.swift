@@ -13,17 +13,13 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/045`—a sync pass syncs **one** peer, chosen from a speed-weighted pool, and
-/// culls peers unreachable past the maximum.
+/// A sync pass syncs one peer, chosen from a speed-weighted pool, and culls peers unreachable past
+/// the maximum.
 ///
-/// Python's `sync_peers()` (`LXMRouter.py:2131-2183`) does four things in order: cull non-static
-/// peers not heard from for `MAX_UNREACHABLE`, keep only idle peers holding unhandled messages,
-/// build a pool from the `FASTEST_N_RANDOM_POOL` fastest by `sync_transfer_rate` plus up to as many
-/// again of unknown speed, and sync exactly one of them at random.
-///
-/// Swift's was `for peer in peerList { peer.sync() }`—four of the five steps missing. It is
-/// latent only because the job loop never calls it (`bugs/019`); it becomes the node's real sync
-/// behaviour as soon as that lands, which is why it is fixed in the same change rather than after.
+/// Python's `sync_peers()` (`LXMRouter.py:2131-2183`) culls non-static peers not heard from for
+/// `MAX_UNREACHABLE`, keeps only idle peers holding unhandled messages, builds a pool from the
+/// `FASTEST_N_RANDOM_POOL` fastest by `sync_transfer_rate` plus up to as many again of unknown
+/// speed, and syncs exactly one of them at random.
 final class PeerSyncSelectionTests: XCTestCase {
 
   private var tempDir: String!
@@ -76,10 +72,8 @@ final class PeerSyncSelectionTests: XCTestCase {
     peer.seedSyncState(lastHeard: Date().timeIntervalSince1970)
     peer.seedSyncState(nextSyncAttempt: 0)
     peer.syncTransferRate = transferRate
-    // Stamp costs, so `sync()` gets past its first guard. No peering key is assigned: this
-    // suite's observable is `lastSyncAttempt`, which `sync()` stamps unconditionally before
-    // every gate (`LXMPeer.py:269`), so the key was never load-bearing here. Assigning one by
-    // hand is also no longer possible, which is the point—see `swift_devel/bugs/054`.
+    // Stamp costs, so `sync()` gets past its first guard. No peering key is needed: this suite
+    // observes `lastSyncAttempt`, which `sync()` stamps before every gate (`LXMPeer.py:269`).
     peer.seedAnnouncedTerms(propagationStampCost: 0)
     peer.seedAnnouncedTerms(propagationStampCostFlexibility: 0)
     peer.seedAnnouncedTerms(peeringCost: 0)
@@ -98,20 +92,17 @@ final class PeerSyncSelectionTests: XCTestCase {
         stampValue: 0))
   }
 
-  /// Peers this pass **selected**, read from `lastSyncAttempt`, which `LXMPeer.sync()` stamps
-  /// unconditionally before any of its own guards (`LXMPeer.swift:556-557`).
+  /// Peers this pass selected, read from `lastSyncAttempt`, which `LXMPeer.sync()` stamps before
+  /// any of its own guards.
   ///
-  /// Not `state != .idle`: `sync()` self-gates on backoff, outstanding messages and transfer
-  /// state, so a peer the router *did* select can decline and stay `.idle`, making "not
-  /// selected" and "selected, then declined" indistinguishable. Measured—with the state
-  /// observable, removing the router's own outstanding-messages filter changed nothing any test
-  /// could see. The router's selection is a separate property from the peer's decision, and the
-  /// reference has both.
+  /// Not `state != .idle`: `sync()` gates itself on backoff, outstanding messages and transfer
+  /// state, so a peer the router did select can decline and stay `.idle`. The router's selection
+  /// and the peer's decision are separate, in the reference too.
   private func syncsStarted(_ router: LXMRouter) -> [Data] {
     router.peers.values.filter { $0.lastSyncAttempt != 0 }.map(\.destinationHash)
   }
 
-  // MARK: - The defect
+  // MARK: - One sync per pass
 
   func testOneSyncStartsPerPass() throws {
     let router = try makeNode()
@@ -302,11 +293,10 @@ final class PeerSyncSelectionTests: XCTestCase {
 }
 
 /// A deterministic `RandomNumberGenerator`, so the pool's *membership* can be asserted without
-/// pinning production to a fixed choice (design D5).
+/// pinning production to a fixed choice.
 ///
-/// Selection stays genuinely random; a test that
-/// pinned it would be testing the pin, and "always the fastest" is a different algorithm that
-/// starves peers that have never been tried.
+/// Selection stays random, so nothing here pins it: "always the fastest" is a different
+/// algorithm that starves peers that have never been tried.
 struct SeededGenerator: RandomNumberGenerator {
   private var state: UInt64
 

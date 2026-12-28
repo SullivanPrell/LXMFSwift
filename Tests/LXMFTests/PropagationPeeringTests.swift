@@ -13,21 +13,16 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/042`—a propagation node acquires peers from the syncs it receives.
+/// A propagation node acquires peers from the syncs it receives.
 ///
-/// Python peers on the incoming-sync path (`LXMF/LXMRouter.py:2366-2375`): on concluding a
-/// propagation transfer from a remote it does not already know, it recalls that remote's announce
-/// data and, if the data says "propagation node", autopeering is on and the remote is within
-/// `autopeer_maxdepth` hops, it peers.
+/// Python peers on the incoming-sync path (`LXMF/LXMRouter.py:2366-2375`). On concluding a
+/// propagation transfer from a remote it doesn't know, it recalls that remote's announce data. If
+/// the data says "propagation node", autopeering is on and the remote is within `autopeer_maxdepth`
+/// hops, it peers.
 ///
-/// **Nothing in this file calls `addPeer`.** That is the point. Every existing peer test in the
-/// package constructs its peers by hand (`LXMPropagationNodeTests.swift:289,297-298,314,322,354`),
-/// which is why "no code path in `Sources/` creates a peer" was invisible for the life of the port
-///—a suite that builds the state under test cannot observe that production never builds it.
-///
-/// The upload goes through the real `Link` → `ResourceTransfer` → `onResourceConcluded` wiring
-/// rather than calling the router's ingest method directly, so the seam these tests depend on (the
-/// concluding link reaching the router, design D1) is exercised as production uses it.
+/// Nothing in this file calls `addPeer`: a suite that builds its own peers can't show that
+/// production never creates one. The upload goes through `Link`, `ResourceTransfer` and
+/// `onResourceConcluded` as in production, so the concluding link reaches the router.
 final class PropagationPeeringTests: XCTestCase {
 
   private var tempDir: String!
@@ -46,7 +41,7 @@ final class PropagationPeeringTests: XCTestCase {
     super.tearDown()
   }
 
-  // MARK: - The defect
+  // MARK: - Peering on an incoming sync
 
   func testAnIncomingSyncFromAPropagationNodeCreatesAPeer() throws {
     let net = try makeNodeAndRemote()
@@ -60,7 +55,7 @@ final class PropagationPeeringTests: XCTestCase {
     // "did not peer" about a broken harness.
     XCTAssertFalse(
       net.router.propagationEntries.isEmpty,
-      "the upload did not reach the node's store — the harness, not the defect",
+      "the upload did not reach the node's store — a harness failure",
       file: #filePath, line: #line)
 
     XCTAssertNotNil(
@@ -74,9 +69,8 @@ final class PropagationPeeringTests: XCTestCase {
   }
 
   // MARK: - The gates
-  //
-  // Each of these fails against 1.4's implementation with only its own gate removed—not
-  // against the pre-fix tree, where all three pass because no peer is ever created and a gate
+  // Check each of these with only its own gate removed. All three pass when no peer is ever
+  // created, so they don't prove a gate on their own.
   // that is present but never consulted would look identical to one that works.
 
   func testARemoteThatIsNotAPropagationNodeIsNotPeeredWith() throws {
@@ -97,9 +91,9 @@ final class PropagationPeeringTests: XCTestCase {
 
   func testANodeThatIsNoLongerActiveIsNotPeeredWith() throws {
     let net = try makeNodeAndRemote()
-    // Valid propagation-node announce data, but the node-state flag is off—how the reference
-    // signals a node that has disabled propagation (`disable_propagation` re-announces with
-    // it false). Python gates on `pn_config[2]` (`:2365`).
+    // Valid propagation-node announce data, but the node-state flag is off, which is how the
+    // reference signals a node that has disabled propagation (`disable_propagation`
+    // re-announces with it false). Python gates on `pn_config[2]` (`:2365`).
     net.announceRemoteAsPropagationNode(nodeState: false)
     net.seedPathToRemote(hops: 2)
 
@@ -122,7 +116,7 @@ final class PropagationPeeringTests: XCTestCase {
       net.router.peers[net.remotePropagationHash],
       """
       autopeering is off and the node peered anyway — the setting the port \
-      documents in its own example configuration is not being read (bugs/042).
+      documents in its own example configuration is not being read.
       """)
   }
 
@@ -144,10 +138,10 @@ final class PropagationPeeringTests: XCTestCase {
   func testARemoteWithNoKnownPathIsNotPeeredWith() throws {
     let net = try makeNodeAndRemote()
     net.announceRemoteAsPropagationNode()
-    // Deliberately no path seeded. Python's `Transport.hops_to` answers `PATHFINDER_M` (128)
-    // for a destination it has no path to, so "unknown" fails the depth test. Swift's
-    // `hopsTo` answers nil, and a nil that is read as "0 hops, very close" would peer with
-    // every unreachable destination that ever synced.
+    // No path seeded. Python's `Transport.hops_to` answers `PATHFINDER_M` (128) for a
+    // destination it has no path to, so "unknown" fails the depth test. Swift's `hopsTo`
+    // answers nil, and a nil that is read as "0 hops, very close" would peer with every
+    // unreachable destination that ever synced.
     try net.uploadOneMessage()
 
     XCTAssertNil(
@@ -239,7 +233,7 @@ final class PropagationPeeringTests: XCTestCase {
     /// Seed what the node would hold from having heard the remote's announce.
     ///
     /// Recalling
-    /// non-nil app data is exactly what tells the reference the remote is a propagation node
+    /// non-nil app data tells the reference the remote is a propagation node
     /// (`LXMRouter.py:2352,2357`).
     func announceRemoteAsPropagationNode(
       nodeState: Bool = true,
@@ -338,10 +332,10 @@ final class PropagationPeeringTests: XCTestCase {
     let router = LXMRouter(transport: nodeTransport)
     try router.register(identity: nodeIdentity, transport: nodeTransport)
     // The node accepts stamps of any cost: these tests upload a message with a cost-0 stamp,
-    // and the point under test is peering / ingest, not stamp validation. The reference allows
-    // this—the PROPAGATION_COST_MIN floor applies to the constructor argument, not to later
-    // assignment (`LXMRouter.py:136` vs `:147`). Without it the node demands the default 16
-    // and the upload is rejected before it ever reaches the path being tested.
+    // and they test peering / ingest, not stamp validation. The reference allows this: the
+    // PROPAGATION_COST_MIN floor applies to the constructor argument, not to later assignment
+    // (`LXMRouter.py:136` vs `:147`). Without it the node demands the default 16 and the
+    // upload is rejected before it ever reaches the path being tested.
     router.propagationStampCost = 0
     try router.enablePropagation(storagePath: tempDir)
     retained.append(router)
@@ -356,8 +350,8 @@ final class PropagationPeeringTests: XCTestCase {
     let propagationDestination = try XCTUnwrap(router.propagationDestination)
     nodeTransport.register(destination: propagationDestination)
 
-    // The remote's propagation destination—what the reference keys the peer table by
-    // (`LXMRouter.py:2350-2351`).
+    // The remote's propagation destination: what the reference keys the peer table
+    // by (`LXMRouter.py:2350-2351`).
     let remotePropagationHash = try Destination(
       identity: remoteIdentity, direction: .out,
       kind: .single, appName: appName,

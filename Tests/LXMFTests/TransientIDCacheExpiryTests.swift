@@ -13,13 +13,10 @@ import XCTest
 
 @testable import LXMF
 
-/// The transient-ID caches used to be timestamp-less `Set`s, so nothing could
-/// ever expire from them: they grew for the lifetime of the install and were
-/// rewritten to disk in full on every save.
+/// Pins the expiry of the transient-ID caches: timestamped entries, expiry at `MESSAGE_EXPIRY * 6`,
+/// and a propagation-node tombstone that survives the message being pruned.
 ///
-/// These tests pin the Python
-/// behaviour—timestamped entries, expiry at `MESSAGE_EXPIRY * 6`, and a
-/// propagation-node tombstone that survives the message being pruned.
+/// Without expiry the caches would grow for the lifetime of the install.
 final class TransientIDCacheExpiryTests: XCTestCase {
 
   private func tempDir() -> String {
@@ -61,7 +58,7 @@ final class TransientIDCacheExpiryTests: XCTestCase {
   func testExpiryBoundaryIsInclusiveOfRecentEntries() {
     let router = makeRouter()
     let now = Date().timeIntervalSince1970
-    // Just inside the window—must survive.
+    // Just inside the window: must survive.
     let borderline = Data(repeating: 0x03, count: 32)
     router.locallyDeliveredTransientIDs[borderline] = now - LXMRouter.transientIDCacheExpiry + 60
     router.cleanTransientIDCaches()
@@ -99,8 +96,8 @@ final class TransientIDCacheExpiryTests: XCTestCase {
   /// An existing install has a bare msgpack array on disk.
   ///
   /// Loading it must
-  /// migrate rather than discard—discarding would make the node re-deliver
-  /// every message it had already seen.
+  /// migrate rather than discard, because discarding would make the node
+  /// re-deliver every message it had already seen.
   func testLegacyArrayFormatIsMigratedNotDiscarded() throws {
     let dir = tempDir()
     let tid = Data(repeating: 0xBB, count: 32)

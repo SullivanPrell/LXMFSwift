@@ -11,10 +11,9 @@
 import LXMF
 import XCTest
 
-/// Pins the 1.7.1 spellings that the style-guide renames replaced.
+/// Pins the deprecated aliases in `DeprecatedNames.swift`.
 ///
-/// Each deprecated alias must resolve to the renamed declaration, so code written against
-/// 1.7.1 compiles unchanged and reads the same value.
+/// Each alias must resolve to the renamed declaration and read the same value.
 @available(*, deprecated, message: "Exercises deprecated aliases.")
 final class DeprecatedNameAliasTests: XCTestCase {
 
@@ -37,10 +36,10 @@ final class DeprecatedNameAliasTests: XCTestCase {
   }
 }
 
-/// Pins the 1.7.1 spelling of the `AudioMode` case names.
+/// Pins the case names of `AudioMode`, which are public API.
 ///
-/// A static alias can't restore a renamed case to an exhaustive `switch`, so these names hold
-/// until 2.0.0. The switch below lists every case and has no `default`; a rename fails to compile.
+/// A static alias can't restore a renamed case to an exhaustive `switch`. The switch below lists
+/// every case and has no `default`, so a rename fails to compile.
 final class AudioModeCaseNameTests: XCTestCase {
 
   private func name(_ mode: AudioMode) -> String {

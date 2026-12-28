@@ -57,9 +57,8 @@ final class LXMFConstantsTests: XCTestCase {
   }
 
   func testPNNameFromAppDataValidMsgpack() throws {
-    // Build a valid PN announce app_data: msgpack array with at least 7 elements
-    // [timebase_int, bool, int, int, [stamp_cost, flexibility, peering_cost], {pnMetaName: "TestNode"}]
-    // Actually Python format: [display_name_bytes, timebase, enabled, transfer_limit, sync_limit,
+    // Build a valid PN announce app_data in Python's format: [display_name_bytes, timebase,
+    // enabled, transfer_limit, sync_limit,
     //                          [stamp_cost, flexibility, peering_cost], metadata_dict]
     let pairs: [(MsgPack.Value, MsgPack.Value)] = [
       (.uint(UInt64(pnMetaName)), .bytes(Data("TestNode".utf8))),
@@ -92,7 +91,7 @@ final class LXMFConstantsTests: XCTestCase {
   }
 
   func testPNStampCostFromAppDataValidMsgpack() {
-    // Same format as above—stamp_cost is at index 5[0]
+    // Same format as above: stamp_cost is at index 5[0]
     let appData = MsgPack.encode(
       .array([
         .nil,

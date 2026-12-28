@@ -13,12 +13,9 @@ import XCTest
 
 @testable import LXMF
 
-/// `swift_devel/bugs/049` and `/050`—a node does not offer a peer the messages that peer sent it.
+/// A node doesn't offer a peer the messages that peer sent it.
 ///
-/// Two separate omissions with one visible consequence.
-///
-/// **`bugs/049`—the distribution queue carries no origin.** Python queues
-/// `[transient_id, from_peer]` and skips the originating peer when it fans out:
+/// Python queues `[transient_id, from_peer]` and skips the originating peer when it fans out:
 ///
 /// ```python
 /// # LXMF/LXMRouter.py:2469-2486
@@ -29,21 +26,15 @@ import XCTest
 ///             peer.queue_unhandled_message(transient_id)
 /// ```
 ///
-/// Swift's queue is `[Data]`—transient IDs only—so every peer gets every message, including
-/// the one that just uploaded it. Python also marks the message *handled* for the sender at the
-/// ingest site (`:2445`, `peer.queue_handled_message(transient_id)`), which this port omits.
+/// It also marks the message handled for the sender at the ingest site (`:2445`,
+/// `peer.queue_handled_message(transient_id)`).
 ///
-/// **`bugs/050`—`addPeer` back-fills the whole store.** Python's `peer()` constructs a peer and
-/// sets its advertised terms and nothing else (`:2032-2045`); `unhandled_messages` is a *derived*
-/// property over `propagation_entries` (`LXMPeer.py:583-588`), so a brand-new peer has none.
-/// Seeding happens only in `from_bytes` (`:118-129`), restoring sets that were previously
-/// recorded. Swift's `addPeer` marks every message in the store unhandled for a peer the instant
-/// it is created.
+/// A new peer starts empty. Python's `peer()` constructs a peer and sets its advertised terms
+/// (`:2032-2045`), and `unhandled_messages` is derived from `propagation_entries`
+/// (`LXMPeer.py:583-588`). Only `from_bytes` seeds a peer (`:118-129`), from sets recorded earlier.
 ///
-/// Together, on a real mesh: an unpeered Python node syncs one message to a Swift node holding
-/// 5,000. The Swift node ingests it, autopeers, seeds all 5,001 as unhandled for that peer, and
-/// its next sync offers the peer its own message back along with the entire store. Python-to-Python
-/// the same event produces an empty offer.
+/// A node that misses either rule offers a peer its own message back, along with the entire store.
+/// Between two Python nodes the same sync produces an empty offer.
 final class PeerDistributionOriginTests: XCTestCase {
 
   private var tempDir: String!
@@ -60,7 +51,7 @@ final class PeerDistributionOriginTests: XCTestCase {
     super.tearDown()
   }
 
-  // MARK: - bugs/049—the origin exclusion
+  // MARK: - The origin exclusion
 
   func testAMessageIsNotOfferedBackToThePeerThatSentIt() throws {
     let router = try makeNode()
@@ -91,11 +82,9 @@ final class PeerDistributionOriginTests: XCTestCase {
     let sender = try addPeer(to: router, tag: 0xA1)
     let other = try addPeer(to: router, tag: 0xB2)
 
-    // Stored WITHOUT going through `ingestPropagatedLXM`, so the sender is not also marked
-    // handled. Both mechanisms exist in the reference—`queue_handled_message` at
-    // LXMRouter.py:2445 and `if peer != from_peer` at :2484—and with ingest driving the test
-    // the handled-marking alone satisfies it, leaving the exclusion unfalsifiable. This drives
-    // the queue directly so the exclusion is the only thing that can hold.
+    // Stored without `ingestPropagatedLXM`, which would also mark the sender as handled
+    // (LXMRouter.py:2445). This way only the `if peer != from_peer` exclusion (:2484) can keep the
+    // message from the sender.
     let tid = try storeWithoutDistributing(in: router)
     router.enqueueForPeerDistribution(transientID: tid, fromPeer: sender)
     router.flushPeerDistributionQueue()
@@ -138,7 +127,7 @@ final class PeerDistributionOriginTests: XCTestCase {
       """)
   }
 
-  // MARK: - bugs/050—a new peer starts empty
+  // MARK: - A new peer starts empty
 
   func testANewPeerIsNotOfferedTheExistingStore() throws {
     let router = try makeNode()

@@ -12,10 +12,9 @@ import Foundation
 
 /// Backchannel behavior captured from LXMF 1.2.0 on RNS 1.5.5, not computed by this package.
 ///
-/// `scripts/capture-backchannel-vectors.py` runs the reference's own
-/// `delivery_remote_identified`, `delivery_link_available` and `process_outbound` against
-/// stand-in links, as a router holding identity A and sending to identity B. Captured
-/// 2026-10-02.
+/// `scripts/capture-backchannel-vectors.py` runs the reference's own `delivery_remote_identified`,
+/// `delivery_link_available` and `process_outbound` against stand-in links, as a router holding
+/// identity A and sending to identity B.
 enum PythonBackchannelVectors {
 
   /// `RNS.Identity.from_bytes(bytes(range(64)))`, the sender.
@@ -34,9 +33,6 @@ enum PythonBackchannelVectors {
 
   /// `hash_from_name_and_identity("lxmf.delivery", id_a)`: where the receiver files A's link.
   static let deliveryHashA = "fae321c442e3c9bdcd7a3e79d850e03c"
-
-  /// `hash_from_name_and_identity("lxmf.delivery", id_b)`.
-  static let deliveryHashB = "cf0b2a4a8d2a0b6978b71290da7cc80e"
 
   /// Identifications on one link after one, and after two, delivered DIRECT messages.
   static let identificationsAfterFirstDelivery = 1
