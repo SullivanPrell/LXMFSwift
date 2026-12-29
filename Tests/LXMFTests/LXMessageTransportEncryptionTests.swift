@@ -116,11 +116,14 @@ final class LXMessageTransportEncryptionTests: XCTestCase {
     XCTAssertNil(stamp, "getPropagationStamp must return nil when message is not packed")
   }
 
-  /// Test 9: Stamp is valid against the propagation workblock.
+  /// Test 9: Stamp is valid for the transient ID, which is what a node checks
+  /// (`LXMessage.py:360`).
   func testGetPropagationStampIsValid() throws {
     let msg = try makeMessage()
-    guard let messageID = msg.messageID else {
-      XCTFail("messageID must be set after pack()")
+    guard case .array(let container) = try MsgPack.decode(try XCTUnwrap(msg.propagationPacked)),
+      case .array(let messages) = container[1], case .bytes(let lxmfData) = messages[0]
+    else {
+      XCTFail("propagationPacked must be set after pack()")
       return
     }
     let targetCost: Double = 1
@@ -130,7 +133,7 @@ final class LXMessageTransportEncryptionTests: XCTestCase {
       return
     }
     let workblock = LXStamper.stampWorkblock(
-      material: messageID, expandRounds: LXStamper.pnExpandRounds)
+      material: Hashes.fullHash(lxmfData), expandRounds: LXStamper.pnExpandRounds)
     XCTAssertTrue(
       LXStamper.stampValid(stamp: stamp, targetCost: targetCost, workblock: workblock),
       "Propagation stamp must be valid against PN workblock")

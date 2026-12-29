@@ -239,4 +239,97 @@ final class PropagationNodeTests: XCTestCase {
       resources.wrappedValue, 0, "a short message must not be advertised as a resource")
     XCTAssertEqual(net.routerB.propagationEntries.count, 1)
   }
+
+  // MARK: - Rejected uploads
+
+  /// The node throttles only a sender it can identify, but closes the link for anyone
+  /// (`LXMRouter.py:2788-2795`).
+  func testAnInvalidStampResourceClosesAnUnidentifiedClientsLink() throws {
+    let link = try openClientLink()
+    net.routerB.propagationStampCost = 20
+    net.routerB.propagationStampCostFlexibility = 0
+
+    try ResourceTransfer(link: link).send(payload: try packetPayload(body: uniqueBody()))
+
+    XCTAssertTrue(net.waitUntil("link torn down", timeout: 5) { link.status == .closed })
+    XCTAssertTrue(net.routerB.throttledPeers.isEmpty)
+    XCTAssertTrue(net.routerB.propagationEntries.isEmpty)
+  }
+
+  /// A node that refuses a stamp says so, and the sender gives up on the message instead of
+  /// uploading it again (`LXMRouter.py:3039-3049`).
+  func testAMessageTheNodeRefusesIsRejected() throws {
+    net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 2)
+    try net.announceBToA()
+    // Raised after the announce, so A stamps for the old cost.
+    net.routerB.propagationStampCost = 20
+    let message = LXMessage(
+      destination: try Destination(
+        identity: Identity(), direction: .out, kind: .single, appName: appName,
+        aspects: ["delivery"]),
+      source: try XCTUnwrap(net.routerA.deliveryDestinations.values.first), content: "short",
+      desiredMethod: .propagated)
+    let failures = Locked(wrappedValue: 0)
+    message.onFailed = { _ in failures.wrappedValue += 1 }
+    net.routerA.outboundPropagationNode = net.bPropagationHash
+
+    try net.routerA.send(message)
+
+    XCTAssertTrue(
+      net.waitUntil("message rejected", timeout: 10) { failures.wrappedValue > 0 })
+    net.settle(0.2)
+    XCTAssertEqual(message.state, .rejected)
+    XCTAssertEqual(failures.wrappedValue, 1)
+    XCTAssertFalse(net.routerA.pendingOutbound.contains { $0 === message })
+  }
+
+  // MARK: - Client links
+
+  /// The node closes a client's link that carries nothing for `P_LINK_MAX_INACTIVITY`
+  /// (`LXMRouter.py:1077-1083`, `:2534`), and leaves one that just opened.
+  func testAnIdleClientLinkIsClosed() throws {
+    let link = try openClientLink()
+    XCTAssertEqual(net.routerB.activePropagationLinks.count, 1)
+
+    net.routerB.cleanLinks()
+    net.settle(0.2)
+    XCTAssertEqual(link.status, .active)
+
+    net.routerB.cleanLinks(peerSyncMaxInactivity: 0.1)
+    XCTAssertTrue(net.waitUntil("link torn down", timeout: 5) { link.status == .closed })
+    XCTAssertTrue(net.routerB.activePropagationLinks.isEmpty)
+  }
+
+  // MARK: - Peers
+
+  /// A peer that sends a message has it, even when this node had it first
+  /// (`LXMRouter.py:2785-2786`).
+  func testAMessageAPeerAlsoSendsIsHandledForThatPeer() throws {
+    net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 2)
+    let peer = try net.announceBToA()
+    let transientID = try net.storeMessage(in: net.routerA)
+    XCTAssertEqual(peer.unhandledMessages, [transientID])
+    let stored = try net.storedBytes(in: net.routerA, transientID: transientID)
+
+    net.routerA.ingestPropagatedLXM(
+      lxmfData: Data(stored.dropLast(32)), stampValue: 1, stamp: Data(stored.suffix(32)),
+      fromPeer: peer)
+    peer.processQueues()
+
+    XCTAssertEqual(peer.handledMessages, [transientID])
+    XCTAssertEqual(peer.unhandledMessages, [])
+  }
+
+  /// A peer whose identity isn't known yet is asked for, or it could never be synced
+  /// (`LXMPeer.py:248-256`).
+  func testAPeerWithAnUnknownIdentityHasItsPathRequested() throws {
+    net = try PeerOutboundSyncNetwork(test: self, tempDir: tempDir, peeringCost: 2)
+    let peer = net.routerA.addPeer(destinationHash: Data(repeating: 0x7E, count: 16))
+
+    XCTAssertNil(net.routerA.makePeerSyncContext(for: peer))
+
+    XCTAssertEqual(
+      net.interfaceA.sentPathRequests().filter { $0.data.prefix(16) == peer.destinationHash }.count,
+      1)
+  }
 }
