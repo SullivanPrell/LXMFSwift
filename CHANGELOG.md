@@ -5,8 +5,8 @@ All notable changes to LXMFSwift are documented here. This project follows
 
 ## [Unreleased]
 
-Requires the ReticulumSwift release after 2.0.3. With 2.0.3, a propagation node closes a client's
-link within seconds of it opening.
+Requires ReticulumSwift 2.1.0. With 2.0.3, a propagation node closes a client's link within seconds
+of it opening.
 
 ### Added
 
