@@ -50,6 +50,63 @@ final class PropagationSyncTests: XCTestCase {
     net.routerA.outboundPropagationNode = net.bPropagationHash
   }
 
+  // MARK: - Changing the node
+
+  /// `LXMRouter.py:483-491`.
+  func testChoosingAnotherNodeClosesTheLinkToTheOldOne() throws {
+    try makeClient()
+    net.routerA.requestMessagesFromPropagationNode(identity: net.identityA)
+    let link = try XCTUnwrap(net.routerA.outboundPropagationLink)
+
+    net.routerA.setOutboundPropagationNode(net.bPropagationHash)
+    XCTAssertEqual(link.status, .active, "the same node keeps its link")
+
+    net.routerA.setOutboundPropagationNode(Data(repeating: 0x7E, count: 16))
+    XCTAssertEqual(link.status, .closed)
+    XCTAssertNil(net.routerA.outboundPropagationLink)
+  }
+
+  // MARK: - Requests
+
+  /// `[None, None]` asks for the message list, so a client that wants nothing and has nothing to
+  /// report sends two empty lists (`LXMRouter.py:1796-1816`).
+  func testAClientWithNothingToFetchSendsEmptyLists() throws {
+    try makeClient()
+    let requests = Locked<[MsgPack.Value]>(wrappedValue: [])
+    let transientID = Data(repeating: 0x5A, count: 32)
+    try XCTUnwrap(net.routerB.propagationDestination).registerNativeRequestHandler(
+      path: LXMPeer.messageGetPath, allow: .all
+    ) { _, data, _, _, _ in
+      requests.wrappedValue.append(data)
+      return .array(requests.wrappedValue.count == 1 ? [.bytes(transientID)] : [])
+    }
+    net.routerA.retainSyncedOnNode = true
+    net.routerA.locallyDeliveredTransientIDs[transientID] = Date().timeIntervalSince1970
+
+    net.routerA.requestMessagesFromPropagationNode(identity: net.identityA)
+
+    XCTAssertEqual(net.routerA.propagationTransferState, .done)
+    XCTAssertEqual(requests.wrappedValue.count, 2)
+    guard case .array(let fetch) = try XCTUnwrap(requests.wrappedValue.last) else {
+      return XCTFail("the fetch isn't a list")
+    }
+    XCTAssertEqual(Array(fetch.prefix(2)), [.array([]), .array([])])
+  }
+
+  /// `message_get_failed` (`LXMRouter.py:1873-1876`).
+  func testAFailedRequestClosesTheLink() throws {
+    try makeClient()
+    net.interfaceB.dropOutbound = { $0.packetType != .proof }
+    net.routerA.requestMessagesFromPropagationNode(identity: net.identityA)
+    let link = try XCTUnwrap(net.routerA.outboundPropagationLink)
+
+    net.routerA.handleMessageGetFailed(
+      RequestReceipt(requestID: Data(repeating: 1, count: 16), path: "/get", requestSize: 0))
+
+    XCTAssertEqual(link.status, .closed)
+    XCTAssertEqual(net.routerA.propagationTransferState, .failed)
+  }
+
   // MARK: - A download that waits for its path
 
   /// A path that arrives after the request resumes the download.

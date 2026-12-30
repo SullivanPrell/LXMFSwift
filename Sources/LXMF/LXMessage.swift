@@ -425,6 +425,11 @@ public final class LXMessage: @unchecked Sendable {
   /// delivered.
   @Locked public var deliveryReceipt: PacketReceipt?
 
+  /// The transfer that carries the message, once it's sent as a resource.
+  ///
+  /// Python: `resource_representation` (`LXMessage.py:512`).
+  @Locked var resourceTransfer: ResourceTransfer?
+
   /// Fires when the message is delivered.
   @Locked public var onDelivery: (@Sendable (LXMessage) -> Void)?
   /// Fires when delivery fails for good.
@@ -602,8 +607,9 @@ public final class LXMessage: @unchecked Sendable {
       ratchetID = destination.latestRatchetID
     }
 
+    // The stamp counts (`LXMessage.py:396-403`).
     selectMethod(
-      contentSize: corePayload.count - LXMessage.timestampSize - LXMessage.structOverhead)
+      contentSize: wirePayload.count - LXMessage.timestampSize - LXMessage.structOverhead)
     determineTransportEncryption()
   }
 
@@ -612,14 +618,8 @@ public final class LXMessage: @unchecked Sendable {
       .double(timestamp),
       .bytes(title),
       .bytes(content),
+      .map(fields.map { (.int(Int64($0.key)), msgpackValue($0.value)) }),
     ]
-    if fields.isEmpty {
-      arr.append(.nil)
-    } else {
-      var pairs: [(MsgPack.Value, MsgPack.Value)] = []
-      for (k, v) in fields { pairs.append((.int(Int64(k)), msgpackValue(v))) }
-      arr.append(.map(pairs))
-    }
     if let s = stamp {
       arr.append(.bytes(s))
     }
@@ -629,11 +629,19 @@ public final class LXMessage: @unchecked Sendable {
   private func msgpackValue(_ v: Any) -> MsgPack.Value {
     switch v {
     case let d as Data: return .bytes(d)
-    case let s as String: return .bytes(Data(s.utf8))
+    case let s as String: return .string(s)
     case let i as Int: return .int(Int64(i))
+    case let i as any BinaryInteger:
+      return UInt64(exactly: i).map { .uint($0) } ?? .int(Int64(clamping: i))
     case let b as Bool: return .bool(b)
     case let d as Double: return .double(d)
+    case let f as Float: return .double(Double(f))
     case let arr as [Any]: return .array(arr.map { msgpackValue($0) })
+    case let map as [AnyHashable: Any]:
+      // `pack()` encodes the fields twice, and the signature holds only if both give one order.
+      return .map(
+        map.map { (msgpackValue($0.key.base), msgpackValue($0.value)) }
+          .sorted { MsgPack.encode($0.0).lexicographicallyPrecedes(MsgPack.encode($1.0)) })
     case let value as MsgPack.Value: return value
     default: return .nil
     }
@@ -1059,6 +1067,9 @@ extension LXMessage {
       .replacingOccurrences(of: "+", with: "-")
       .replacingOccurrences(of: "/", with: "_")
       .replacingOccurrences(of: "=", with: "")
+    // Python also sets a PAPER state (`LXMessage.py:615-625`), which `State` has no case for.
+    progress = 1.0
+    onDelivery?(self)
     return "\(LXMessage.uriSchema)://\(b64)"
   }
 
@@ -1181,29 +1192,14 @@ extension LXMessage {
 
   /// Generate (or return cached) a proof-of-work stamp for propagation-node delivery.
   ///
-  /// The stamp is computed over `messageID` (the message hash, set by `pack()`) using
-  /// `LXStamper.pnExpandRounds` rounds, a reduced workblock versus the regular stamp.
+  /// The stamp is attached to the packed message, as `attachPropagationStamp(cost:)` does.
   ///
-  /// Returns `nil` if the message has not been packed yet (`messageID` is nil).
+  /// Returns `nil` if the message has not been packed yet.
   ///
   /// Mirrors Python's `LXMessage.get_propagation_stamp(target_cost, timeout=None)`.
   public func getPropagationStamp(targetCost: Double) -> Data? {
-    // Return instance-cached stamp if already computed
-    if let cached = propagationStamp { return cached }
-
-    // Need messageID: only set after pack()
-    guard let tid = messageID else { return nil }
-
-    guard
-      let stamp = LXStamper.generateStamp(
-        messageID: tid,
-        stampCost: targetCost,
-        expandRounds: LXStamper.pnExpandRounds
-      )
-    else { return nil }
-
-    propagationStamp = stamp
-    return stamp
+    attachPropagationStamp(cost: targetCost)
+    return propagationStamp
   }
 
   /// Generate a Python-compatible propagation stamp and rebuild `propagationPacked`.
@@ -1389,27 +1385,9 @@ extension LXMessage {
   public func writeToDirectory(_ directory: URL) throws -> URL? {
     let containerData = try packedContainer()
     guard let h = hash else { return nil }
-    let name = h.hexString
-    let fileURL = directory.appendingPathComponent(name)
-    // Tmp filename: include PID and 8 random bytes so two concurrent writes
-    // to the same hash (for example, from different threads or processes) cannot
-    // collide. Mirrors Python's `write_to_directory` tmp name in LXMF
-    // commit 5be161c: `name + ".tmp." + pid + "." + hex(urandom(8))`.
-    let rndHex = SecureRandom.bytes(8).hexString
-    let tmpURL = directory.appendingPathComponent(
-      "\(name).tmp.\(ProcessInfo.processInfo.processIdentifier).\(rndHex)"
-    )
-    do {
-      try containerData.write(to: tmpURL, options: .atomic)
-      // Atomic replace. Matches Python's os.replace(tmp_path, file_path)
-      if FileManager.default.fileExists(atPath: fileURL.path) {
-        try FileManager.default.removeItem(at: fileURL)
-      }
-      try FileManager.default.moveItem(at: tmpURL, to: fileURL)
-      return fileURL
-    } catch {
-      try? FileManager.default.removeItem(at: tmpURL)
-      return nil
-    }
+    let fileURL = directory.appendingPathComponent(h.hexString)
+    // `.atomic` renames a uniquely named temporary file into place, as `os.replace` does.
+    do { try containerData.write(to: fileURL, options: .atomic) } catch { return nil }
+    return fileURL
   }
 }

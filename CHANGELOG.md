@@ -3,6 +3,55 @@
 All notable changes to LXMFSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+Requires ReticulumSwift 2.1.0. With 2.0.3, a propagation node closes a client's link within seconds
+of it opening.
+
+### Added
+
+- `cancelOutbound(messageID:state:)` takes the state the message ends in (`LXMRouter.py:1943`).
+
+### Changed
+
+- A propagation node first announces itself 20 seconds after `enablePropagation`, so its interfaces
+  have time to come up (`LXMRouter.py:403-411`).
+
+### Fixed
+
+- A path response from a delivery destination with a display name, or from a propagation node,
+  carries its app data (`LXMRouter.py:430-433`, `:636`). Without it, a sender that found a Swift
+  propagation node by asking for a path didn't learn its stamp cost, and couldn't send through it.
+- A propagation node closes a client's link after three idle minutes (`LXMRouter.py:1077-1083`). It
+  never looked at them.
+- A propagation node closes the link on an upload with an invalid stamp even when the sender hasn't
+  identified itself (`LXMRouter.py:2788-2795`).
+- A message that a propagation node refuses is rejected, and isn't uploaded again
+  (`LXMRouter.py:3039-3049`).
+- Cancelling a message stops its transfer and calls `onFailed` (`LXMRouter.py:1957-1965`). The
+  transfer used to run on.
+- A field holding a string, a dictionary, a `Float` or a fixed-width integer keeps its type on the
+  wire. Strings went out as bytes, and the others as nil.
+- The stamp counts toward the size that decides how a message is sent (`LXMessage.py:396-403`).
+- A message without fields packs an empty map instead of nil (`LXMessage.py:377`).
+- A client with nothing to fetch and nothing to report sends its propagation node two empty lists
+  (`LXMRouter.py:1812-1814`). It sent two nils, which ask for the message list again.
+- `setOutboundPropagationNode` closes an open link to a different node (`LXMRouter.py:483-491`).
+- A failed request to a propagation node closes the link (`LXMRouter.py:1873-1876`).
+- A peer whose identity isn't known has its path requested, so that it can sync
+  (`LXMPeer.py:248-256`).
+- A message that a peer sends is recorded as handled for that peer when the node already has it
+  (`LXMRouter.py:2785-2786`).
+- `progress` follows a message that's sent as a resource (`LXMessage.py:637-638`).
+- The recipient's announce data is kept after a message goes out through a propagation node, as it
+  is after a direct delivery (`LXMRouter.py:3090`).
+- `asURI()` and `asQR()` set `progress` to 1 and call `onDelivery` (`LXMessage.py:615-625`).
+- `getPropagationStamp(targetCost:)` returns a stamp that a node accepts. It was made for the message
+  ID instead of the transient ID (`LXMessage.py:360`).
+- Inbound tickets are saved in Python's format (`LXMRouter.py:1258`). The older format still loads.
+- `writeToDirectory(_:)` never leaves a saved message's file missing while it replaces it.
+- A display name loses the line breaks around it (`LXMF.py:170`).
+
 ## [2.0.0] - unused API wired up or removed
 
 Requires ReticulumSwift 2.0.0.

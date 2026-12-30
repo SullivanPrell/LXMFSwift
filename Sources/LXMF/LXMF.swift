@@ -128,7 +128,7 @@ public func displayNameFromAppData(_ appData: Data?) -> String? {
     }
     return String(bytes: rawBytes, encoding: .utf8)?
       .replacingOccurrences(of: "\0", with: "")
-      .trimmingCharacters(in: .whitespaces)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
       .nilIfEmpty
   }
   // Original announce format: raw UTF-8 bytes

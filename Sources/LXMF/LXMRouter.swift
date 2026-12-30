@@ -262,10 +262,16 @@ public final class LXMRouter: @unchecked Sendable {
 
   /// Sets the propagation node to use for outbound propagated delivery, or clears it with `nil`.
   ///
-  /// Python: `LXMRouter.set_outbound_propagation_node` (`LXMRouter.py:481-490`). Unlike Python,
-  /// this doesn't tear down an open link to a different node.
+  /// An open link to a different node is torn down, which fails a download running over it.
+  ///
+  /// Python: `LXMRouter.set_outbound_propagation_node` (`LXMRouter.py:481-491`).
   public func setOutboundPropagationNode(_ destinationHash: Data?) {
     outboundPropagationNode = destinationHash
+    guard let link = lock.withLock({ outboundPropagationLink }),
+      link.destination.hash != destinationHash
+    else { return }
+    try? link.teardown()
+    reapClosedOutboundPropagationLink()
   }
 
   /// Active link to the propagation node.
@@ -502,6 +508,11 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Python: `LXMRouter.P_LINK_MAX_INACTIVITY = 180` (`:37`).
   public static let propagationLinkMaxInactivity: TimeInterval = 180
+
+  /// Seconds between enabling propagation and the node's first announce.
+  ///
+  /// Python: `NODE_ANNOUNCE_DELAY` (`LXMRouter.py:51`).
+  static let nodeAnnounceDelay: TimeInterval = 20
   /// Seconds a client sync may sit with no state transition and no progress before
   /// `cleanLinks` fails it and tears its link down.
   ///
@@ -966,6 +977,12 @@ public final class LXMRouter: @unchecked Sendable {
     // `if stamp_value: delivery_destination.set_value(stamp_value)` (`LXMRouter.py:421`).
     if let stampValue, stampValue != 0 { delivery.setValue(stampValue) }
     delivery.setLinkCost(LXMRouter.deliveryLinkCost)  // LXMF 1.3.0 `LXMRouter.py:422`
+    // A path response is announced by the transport, with these (`LXMRouter.py:430-433`).
+    delivery.setDefaultAppData { [weak self, hash = delivery.hash] in
+      guard let self, self.lock.withLock({ self.deliveryDestinationNames[hash] }) != nil
+      else { return nil }
+      return self.getAnnounceAppData(destinationHash: hash)
+    }
     lock.lock()
     if self.identity == nil { self.identity = identity }
     deliveryDestinations[delivery.hash] = delivery
@@ -1701,19 +1718,18 @@ public final class LXMRouter: @unchecked Sendable {
   ///
   /// Sets state to `.cancelled` and removes it from the pending queue.
   /// Mirrors Python's `LXMRouter.cancel_outbound(message_id)`.
-  public func cancelOutbound(messageID: Data) {
-    // `LXMRouter.py:1729-1733`: the stamp job drops a cancelled message and reports it.
+  public func cancelOutbound(messageID: Data, state: LXMessage.State = .cancelled) {
+    // `LXMRouter.py:1945-1950`: the stamp job drops a cancelled message and reports it.
     lock.lock()
     let deferred = unsafePendingDeferredStamps.first { $0.messageID == messageID }
+    let pending = unsafePendingOutbound.first { $0.messageID == messageID }
     lock.unlock()
-    deferred?.state = .cancelled
+    deferred?.state = state
 
-    lock.lock()
-    if let idx = unsafePendingOutbound.firstIndex(where: { $0.messageID == messageID }) {
-      unsafePendingOutbound[idx].state = .cancelled
-    }
-    unsafePendingOutbound.removeAll { $0.messageID == messageID && $0.state == .cancelled }
-    lock.unlock()
+    guard let pending else { return }
+    pending.state = state
+    pending.resourceTransfer?.cancel()
+    triggerOutbound()
   }
 
   /// Returns the delivery progress (0.0 to 1.0) for a pending message identified by
@@ -2318,6 +2334,7 @@ public final class LXMRouter: @unchecked Sendable {
     removePending(msg)
     guard msg.transition(to: .sent, unlessIn: [.sent, .delivered]) else { return }
     msg.progress = 1.0
+    _ = transport.retainDestinationData(msg.destinationHash)  // `LXMRouter.py:3090`
     outboundConcluded(msg)
     msg.onDelivery?(msg)
   }
@@ -2523,11 +2540,18 @@ public final class LXMRouter: @unchecked Sendable {
     guard let pp = msg.propagationPacked else { return }
     msg.sentOnSlowPath = slowPath(node)
     msg.state = .sending
+    // The node answers a stamp it refuses on the link (`LXMRouter.py:3039-3049`).
+    link.onDataReceived = { [weak self, weak msg] data, _ in
+      guard case .array(let signals) = try? MsgPack.decode(data), let code = signals.first,
+        case .invalidStamp = LXMPeerError(msgPack: code), let messageID = msg?.messageID
+      else { return }
+      self?.cancelOutbound(messageID: messageID, state: .rejected)
+    }
     if msg.representation == .packet {
       sendPacketOverLink(msg, payload: pp, link: link)
       return
     }
-    let transfer = ResourceTransfer(link: link)
+    let transfer = resourceTransfer(for: msg, over: link)
     // `__propagation_resource_concluded` calls `__mark_propagated` (`LXMessage.py:640`).
     transfer.onComplete = { [weak self, weak msg] _ in
       guard let msg else { return }
@@ -2548,6 +2572,16 @@ public final class LXMRouter: @unchecked Sendable {
     }
   }
 
+  /// A transfer that carries `msg` over `link`, and moves its progress on from 0.10
+  /// (`LXMessage.py:637-638`).
+  private func resourceTransfer(for msg: LXMessage, over link: Link) -> ResourceTransfer {
+    let transfer = ResourceTransfer(link: link)
+    msg.resourceTransfer = transfer
+    msg.progress = 0.10
+    transfer.onProgress = { [weak msg] progress, _ in msg?.progress = 0.10 + progress * 0.90 }
+    return transfer
+  }
+
   private func sendOverLink(_ msg: LXMessage, link: Link) {
     // LXMF 1.2.1 `LXMRouter.py:2924-2926`: a transfer starts only from OUTBOUND.
     guard msg.state == .outbound else { return }
@@ -2559,7 +2593,7 @@ public final class LXMRouter: @unchecked Sendable {
       // (including the leading destination hash). Matches Python
       // LXMessage.__as_resource().
       msg.state = .sending
-      let transfer = ResourceTransfer(link: link)
+      let transfer = resourceTransfer(for: msg, over: link)
       // `__resource_concluded` marks a completed transfer delivered (`LXMessage.py:604-606`).
       transfer.onComplete = { [weak self, weak msg] _ in
         guard let msg else { return }
@@ -2627,7 +2661,7 @@ public final class LXMRouter: @unchecked Sendable {
       }
 
       receipt.onTimeout = { [weak msg] _ in
-        guard let msg, msg.state != .cancelled else { return }
+        guard let msg, ![.cancelled, .rejected].contains(msg.state) else { return }
         // Python tears the link down and returns the message to OUTBOUND for
         // another attempt (`__link_packet_timed_out`, `LXMessage.py:623-628`). The
         // link is torn down because a proof that never came back is evidence about
@@ -2820,8 +2854,9 @@ public final class LXMRouter: @unchecked Sendable {
       }
     }
 
-    let wantsValue: MsgPack.Value = wants.isEmpty ? .nil : .array(wants.map { .bytes($0) })
-    let havesValue: MsgPack.Value = haves.isEmpty ? .nil : .array(haves.map { .bytes($0) })
+    // Empty lists stay lists: two nils ask for the message list again (`LXMRouter.py:1812-1814`).
+    let wantsValue = MsgPack.Value.array(wants.map { .bytes($0) })
+    let havesValue = MsgPack.Value.array(haves.map { .bytes($0) })
     let limitValue = messageGetLimitValue()
 
     lock.lock()
@@ -3011,7 +3046,8 @@ public final class LXMRouter: @unchecked Sendable {
     propagationTransferProgress = 1.0
   }
 
-  private func handleMessageGetFailed(_ receipt: RequestReceipt) {
+  func handleMessageGetFailed(_ receipt: RequestReceipt) {
+    try? lock.withLock { outboundPropagationLink }?.teardown()  // `LXMRouter.py:1873-1876`
     propagationTransferState = .failed
     propagationTransferSize = nil
   }
@@ -3311,6 +3347,8 @@ public final class LXMRouter: @unchecked Sendable {
         identity: routerIdentity, direction: .in, kind: .single,
         appName: appName, aspects: ["propagation"])
       destination.setLinkCost(LXMRouter.propagationLinkCost)
+      // `LXMRouter.py:636`.
+      destination.setDefaultAppData { [weak self] in self?.getPropagationNodeAppData() }
       lock.lock()
       propagationDestination = destination
       lock.unlock()
@@ -3443,7 +3481,6 @@ public final class LXMRouter: @unchecked Sendable {
 
     isPropagationNode = true
     propagationNodeStartTime = Date().timeIntervalSince1970
-    _ = try? announcePropagationNode()  // mirrors Python enable_propagation() line 666
 
     // Register the offer and message_get request handlers on the propagation destination.
     // Mirrors Python's enable_propagation() lines 650-651.
@@ -3492,6 +3529,8 @@ public final class LXMRouter: @unchecked Sendable {
     // bytes.
     propagationDestination?.onLinkEstablished = { [weak self] link in
       guard let self else { return }
+      // `LXMRouter.py:2534`. `cleanLinks` closes it once it goes idle.
+      self.lock.withLock { self.unsafeActivePropagationLinks[ObjectIdentifier(link)] = link }
       link.onDataReceived = { [weak self] data, inboundLink in
         self?.handleInboundPropagationPacket(data, on: inboundLink)
       }
@@ -3536,6 +3575,13 @@ public final class LXMRouter: @unchecked Sendable {
         self.unsafeActivePropagationLinks.removeValue(forKey: ObjectIdentifier(l))
         self.lock.unlock()
       }
+    }
+
+    // `LXMRouter.py:403-411`: interfaces get time to come up first.
+    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + Self.nodeAnnounceDelay) {
+      [weak self] in
+      guard let self, self.isPropagationNode else { return }
+      _ = try? self.announcePropagationNode()
     }
   }
 
@@ -3705,13 +3751,15 @@ public final class LXMRouter: @unchecked Sendable {
 
     // A transfer carrying messages whose stamps do not validate costs this node full
     // validation over the whole set, and nothing stops the remote from retrying it at whatever
-    // rate it likes. Python throttles the sender and tears the link down
-    // (`LXMRouter.py:2447-2454`).
+    // rate it likes. Python tears the link down, and throttles a sender it can identify
+    // (`LXMRouter.py:2788-2795`).
     let invalidCount = transientList.count - validated.count
-    if invalidCount > 0, let sender {
-      lock.lock()
-      unsafeThrottledPeers[sender] = Date().timeIntervalSince1970 + pnStampThrottle
-      lock.unlock()
+    if invalidCount > 0 {
+      if let sender {
+        lock.lock()
+        unsafeThrottledPeers[sender] = Date().timeIntervalSince1970 + pnStampThrottle
+        lock.unlock()
+      }
       try? link?.teardown()
     }
   }
@@ -4207,6 +4255,7 @@ public final class LXMRouter: @unchecked Sendable {
     // wrong call here. It routes through `Reticulum.shared`, and LXMF is constructed with an
     // explicit transport.
     guard let peerIdentity = transport.recall(identity: peer.destinationHash) else {
+      requestPath(peer.destinationHash)  // the answer carries the identity (`LXMPeer.py:248-256`)
       return nil
     }
     guard
@@ -4610,8 +4659,8 @@ public final class LXMRouter: @unchecked Sendable {
   /// machine (`:991-1000`). `reapClosedOutboundPropagationLink()` does that mapping. It's called
   /// here on the reference's schedule, and from the link's own `onClosed`.
   /// - Parameters:
-  ///   - peerSyncMaxInactivity: how long an outbound peer-sync link may go quiet before
-  ///     it is torn down. An argument only so a test can reap without waiting out the real
+  ///   - peerSyncMaxInactivity: how long a propagation link, inbound or to a peer, may go quiet
+  ///     before it is torn down. An argument only so a test can reap without waiting out the real
   ///     budget; production always takes the default.
   ///   - syncStallTimeout: how long a client sync may sit with no state transition and no
   ///     progress before it is failed and its link torn down. Port-only: the reference's
@@ -4643,7 +4692,7 @@ public final class LXMRouter: @unchecked Sendable {
     }
 
     for (key, link) in propagation
-    where link.noDataFor() > LXMRouter.propagationLinkMaxInactivity {
+    where link.noDataFor() > peerSyncMaxInactivity {
       lock.lock()
       unsafeActivePropagationLinks.removeValue(forKey: key)
       unsafeAcceptedOfferLinks.removeValue(forKey: key)
@@ -5232,7 +5281,10 @@ public final class LXMRouter: @unchecked Sendable {
     lock.lock()
     let isDup = unsafePropagationEntries[transientID] != nil
     lock.unlock()
-    guard !isDup else { return nil }  // duplicate (addToMessageStore re-checks under lock)
+    guard !isDup else {  // duplicate (addToMessageStore re-checks under lock)
+      fromPeer?.queueHandledMessage(transientID)  // `LXMRouter.py:2785-2786`
+      return nil
+    }
 
     let entry = addToMessageStore(
       lxmfData: lxmfData, transientID: transientID,
@@ -5448,13 +5500,13 @@ public final class LXMRouter: @unchecked Sendable {
           MsgPack.Value.array([.double(entry.expiry), .bytes(entry.ticket)])
         )
       })
-    // inbound: { dest: { ticket: expiry } }
+    // inbound: { dest: { ticket: [expiry] } } (`LXMRouter.py:1258`)
     let ibValue = MsgPack.Value.map(
       ib.map { (dest, tickets) in
         (
           MsgPack.Value.bytes(dest),
           MsgPack.Value.map(
-            tickets.map { (t, e) in (MsgPack.Value.bytes(t), MsgPack.Value.double(e)) })
+            tickets.map { (t, e) in (MsgPack.Value.bytes(t), .array([.double(e)])) })
         )
       })
     // last_deliveries: { dest: timestamp }
@@ -5502,7 +5554,10 @@ public final class LXMRouter: @unchecked Sendable {
           guard case .bytes(let dest) = k, case .map(let tickets) = v else { continue }
           var m: [Data: TimeInterval] = [:]
           for (tk, te) in tickets {
-            if case .bytes(let ticket) = tk, let e = asDouble(te) { m[ticket] = e }
+            // Releases up to 2.0.0 saved the bare expiry.
+            let expiry: MsgPack.Value =
+              if case .array(let entry) = te { entry.first ?? .nil } else { te }
+            if case .bytes(let ticket) = tk, let e = asDouble(expiry) { m[ticket] = e }
           }
           ib[dest] = m
         }
