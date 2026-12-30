@@ -59,7 +59,7 @@ wrong. Unit tests cover about 77% of lines.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/SullivanPrell/LXMFSwift.git", from: "2.0.0")
+    .package(url: "https://github.com/SullivanPrell/LXMFSwift.git", from: "2.1.0")
 ],
 targets: [
     .target(name: "MyApp", dependencies: [.product(name: "LXMF", package: "LXMFSwift")])

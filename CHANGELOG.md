@@ -3,7 +3,7 @@
 All notable changes to LXMFSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.1.0] - propagation nodes answer paths and close idle links
 
 Requires ReticulumSwift 2.1.0. With 2.0.3, a propagation node closes a client's link within seconds
 of it opening.
